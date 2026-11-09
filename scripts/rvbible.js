@@ -5,19 +5,25 @@
  *
  *   npm run rvbible -- <file.rvbible>... [--out reference]
  *
- * An .rvbible is a zipped Digital Bible Library bundle: rvmetadata.xml names
- * the translation and release/USX_1/*.usx holds one book per file. Verse
- * markers are milestones, so text belongs to the last verse opened until the
- * next one (or its eid marker). Headings, Psalm titles, introductions and
- * notes are left out, like the NIV 84 file; small-caps "Lord" (nd, sc) is
- * printed LORD.
+ * An .rvbible is a zipped Digital Bible Library bundle: rvmetadata.xml (or,
+ * without it, the DBL metadata.xml) names the translation and USX_1/*.usx
+ * holds one book per file. Verse markers are milestones, so text belongs to
+ * the last verse opened until the next one (or its eid marker). Headings,
+ * Psalm titles, acrostic letters, introductions and notes are left out, like
+ * the NIV 84 file; small-caps "Lord" (nd, sc) is printed LORD. Books outside
+ * the 66 (the NET's Apocrypha) are skipped.
+ *
+ * Older .rvbible files hold a Core Data SQLite database instead (the RSV):
+ * ZBOOK, ZCHAPTER and ZVERSE rows with plain verse text.
  *
  * These are licensed texts. The output stays on this machine (reference/*.json
  * is gitignored) and is never part of the published site.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { smartQuotes } from '../src/bible.js';
@@ -38,6 +44,9 @@ const CODES = {
   NLT: { translation: 'NLT', name: 'NLT', file: 'nlt.json' },
   ASV: { translation: 'ASV', name: 'ASV', file: 'asv.json' },
   NKJV: { translation: 'NKJV', name: 'NKJV', file: 'nkjv.json' },
+  MSG: { translation: 'MSG', name: 'MSG', file: 'msg.json' },
+  NET: { translation: 'NET', name: 'NET', file: 'net.json' },
+  RSV: { translation: 'RSV', name: 'RSV', file: 'rsv.json' },
 };
 
 // Paragraph styles that aren't verse text: running heads, titles, intros,
@@ -63,6 +72,16 @@ function cleanVerse(raw) {
   t = t.replace(/ +([,.;:!?’”)\]])/g, '$1'); // "Lord ," -> "Lord,"
   t = t.replace(/([‘“(\[]) +/g, '$1');
   t = t.replace(/ *— */g, '—');
+  // The NET's next acrostic letter, "ס (Samek)", "שׂ/שׁ (Sin/Shin)"
+  t = t.replace(/ *[א-ת][֑-ׇ]*(\/[א-ת][֑-ׇ]*)? \([A-Z][a-z]+(\/[A-Z][a-z]+)?\)$/, '');
+  t = t.replace(/ *\(\d+:\d+\) */g, ' ').trim(); // the NET's Hebrew verse numbers, "(32:1)"
+  t = t.replace(/ Note: [A-Z][a-z]+ \d+:\d+.*$/, ''); // the Message's manuscript notes after Mark 16 and John 8
+  // The RSV's straight quotes: "|' opens a nested quote, and a closing quote
+  // run into the next word ("upon him"that") lost its em dash
+  t = t.replace(/\|/g, '');
+  t = t.replace(/(^|[\s(—\[])"'/g, '$1“‘');
+  t = t.replace(/([a-z,;.!?])"(?=[a-z])/g, '$1”—');
+  t = t.replace(/([a-z])"(?=[A-Z])/g, '$1—“'); // "said to the paralytic"Rise"
   return smartQuotes(t);
 }
 
@@ -86,6 +105,12 @@ function parseBook(xml) {
       const para = paras.at(-1);
       if (noteDepth || (para && SKIP_PARA.test(para))) continue;
       const text = decode(token);
+      // A verse number typed as bold text instead of a marker (the NET's "32:2", "ֹ119:113")
+      const typed = chars.at(-1) === 'bd' && text.match(/^\W*?(\d+):(\d+)\s*$/);
+      if (typed && typed[1] === chapter) {
+        verse = typed[2];
+        continue;
+      }
       add(chars.some(s => SMALL_CAPS.has(s)) ? text.toUpperCase() : text);
       continue;
     }
@@ -129,25 +154,73 @@ function parseBook(xml) {
   return { chapters, merged };
 }
 
+/** The SQLite kind of .rvbible -> { [bookId]: { [chapter]: { [verse]: raw text } } } */
+async function readDatabase(entry) {
+  const dir = mkdtempSync(join(tmpdir(), 'rvbible-'));
+  try {
+    const file = join(dir, 'bible.sqlite3');
+    writeFileSync(file, await entry.async('nodebuffer'));
+    const db = new DatabaseSync(file, { readOnly: true });
+    const rows = db.prepare(`SELECT b.ZBOOK_INDEX AS book, c.ZCHAPTER_NUMBER AS chapter, v.ZVERSE_NUMBER AS verse, v.ZVERSE_CONTENT AS text
+      FROM ZVERSE v JOIN ZCHAPTER c ON v.ZTOCHAPTER = c.Z_PK JOIN ZBOOK b ON c.ZTOBOOK = b.Z_PK`).all();
+    db.close();
+    // Some verse 1s are stored twice, once empty, so an empty row never replaces text
+    const books = {};
+    for (const { book, chapter, verse, text } of rows) {
+      const verses = ((books[book] ??= {})[chapter] ??= {});
+      if (text?.trim() || !verses[verse]) verses[verse] = text || '';
+    }
+    for (const [book, chapters] of Object.entries(books)) {
+      // One-chapter books carry a stray chapter number (Obadiah 9, Philemon 3, Jude 5)
+      const numbers = Object.keys(chapters);
+      if (numbers.length === 1 && numbers[0] !== '1') books[book] = { 1: chapters[numbers[0]] };
+      // A missing verse run into the one before it with its number ("… for ever." 22 And when …)
+      for (const verses of Object.values(books[book])) {
+        for (const [n, text] of Object.entries(verses)) {
+          const next = Number(n) + 1;
+          const at = text.search(new RegExp(`\\s${next}\\s(?=[A-Z])`));
+          if (at < 0 || verses[next]) continue;
+          verses[n] = text.slice(0, at);
+          verses[next] = text.slice(at).replace(/^\s\d+\s/, '');
+        }
+      }
+    }
+    return books;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function convert(path) {
   const zip = await JSZip.loadAsync(readFileSync(path));
-  const meta = await zip.file('rvmetadata.xml').async('string');
-  const abbreviation = decode(meta.match(/<abbreviation>([^<]*)</)[1]).trim();
+  const meta = await (zip.file('rvmetadata.xml') || zip.file('metadata.xml'))?.async('string');
+  const abbreviation = decode(meta?.match(/<abbreviation>([^<]*)</)?.[1] || '').trim().toUpperCase();
   const target = CODES[abbreviation];
   if (!target) throw new Error(`${basename(path)}: no translation code for "${abbreviation}"`);
 
   const data = { translation: target.translation, name: target.name, source: basename(path), books: {} };
   const problems = [];
-  let verses = 0;
-  for (const [i, code] of BOOKS.entries()) {
-    const entry = zip.file(new RegExp(`(^|/)${code}\\.usx$`))[0];
-    if (!entry) {
-      problems.push(`${code}: book missing`);
-      continue;
+  const merged = [];
+  const database = zip.file(/\.sqlite3?$/)[0];
+  const raw = database ? await readDatabase(database) : {};
+  if (!database) {
+    for (const [i, code] of BOOKS.entries()) {
+      const entry = zip.file(new RegExp(`(^|/)${code}\\.usx$`))[0];
+      if (!entry) continue;
+      const book = parseBook((await entry.async('string')).replace(/^﻿/, ''));
+      raw[i + 1] = book.chapters;
+      merged.push(...book.merged.map(ref => `${code} ${ref}`));
     }
-    const { chapters, merged } = parseBook((await entry.async('string')).replace(/^﻿/, ''));
-    merged.forEach(ref => problems.push(`${code} ${ref}: combined verses, kept under the first number`));
-    const book = (data.books[i + 1] = {});
+  }
+  BOOKS.forEach((code, i) => raw[i + 1] || problems.push(`${code}: book missing`));
+  if (merged.length) {
+    const shown = merged.slice(0, 5).join(', ');
+    problems.push(`${merged.length} combined verse ranges, each kept under its first number: ${shown}${merged.length > 5 ? ', …' : ''}`);
+  }
+
+  let verses = 0;
+  for (const [id, chapters] of Object.entries(raw)) {
+    const book = (data.books[id] = {});
     for (const [chapter, vs] of Object.entries(chapters)) {
       book[chapter] = {};
       for (const [n, raw] of Object.entries(vs)) {

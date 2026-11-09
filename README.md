@@ -17,7 +17,7 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 - **Line breaks like the operators make them:** points are balanced over their lines, breaking at phrase boundaries, and scripture avoids ending on a one-word line.
   - In a left-aligned box (Acts – Fall), the last words move down with a line break.
   - In a justified box (Life of Jacob), a line break would leave a short unstretched line in the block. Instead, the text box is made slightly narrower or wider, by up to 5%, staying centered. Back-to-back scripture slides share one width, so the block doesn't change shape from verse to verse. The width chosen is the smallest change that leaves the fewest one-word last lines without making any verse too tall. The export uses the same width.
-- **Translations:** a translation named in the request file (`Scripture: Romans 8:18 (NIV)`) or the `# translation:` header carries through to the slides. The slide itself shows only the reference; anything other than the ESV is named in the ProPresenter slide and group labels, the grid and the proof sheet, for example "Romans 8:18 (NIV)". In the editor, the Translation picker (ESV, KJV, NIV, NIV 84, NASB, NASB 1995, NLT, ASV, CSB, the same list as porch_slides) switches the whole passage. Text comes from Bolls, or from the manuscript when you switch back to the request file's translation. Bolls doesn't carry the NIV, so NIV verses become "text needed" slides to type into, unless that NIV's translation file is loaded (see below). A loaded translation file is used in place of Bolls.
+- **Translations:** a translation named in the request file (`Scripture: Romans 8:18 (NIV)`) or the `# translation:` header carries through to the slides. The slide itself shows only the reference; anything other than the ESV is named in the ProPresenter slide and group labels, the grid and the proof sheet, for example "Romans 8:18 (NIV)". In the editor, the Translation picker (ESV, KJV, NKJV, NIV, NIV 84, NASB, NASB 1995, NLT, ASV, CSB, RSV, NET, MSG) switches the whole passage. Text comes from Bolls, or from the manuscript when you switch back to the request file's translation. Bolls doesn't carry the NIV, so NIV verses become "text needed" slides to type into, unless that NIV's translation file is loaded (see below). A loaded translation file is used in place of Bolls.
 - **Quotes** use the scripture layout, with the author in the reference box.
 - **Cues** (`Cue:` lines) ride along as ProPresenter slide notes on the next slide. From the editor, a cue can become its own text slide or a placeholder slide.
 - **Warnings where the operator sees them:**
@@ -121,14 +121,19 @@ ProPresenter's licensed Bibles (`.rvbible` files) can be turned into translation
    | `nasb1995.json` | NASB 1995 | `NASB_1995` |
    | `nlt.json` | NLT | `NLT` |
    | `asv.json` | ASV | `ASV` |
-   | `nkjv.json` | NKJV | `NKJV` (not yet in the picker) |
+   | `nkjv.json` | NKJV | `NKJV` |
+   | `msg.json` | The Message | `MSG` |
+   | `net.json` | NET | `NET` |
+   | `rsv.json` | RSV | `RSV` |
 3. In Sunday Slides, open **Settings → Load translation files** and choose any of them; several can be chosen at once. Each is listed in Settings with its verse count and a Remove button, and loading a translation that's already there replaces it.
 
-An `.rvbible` is a zipped Digital Bible Library bundle, with one USX file per book. The converter keeps only verse text, as the NIV 84 file does: headings, Psalm titles, introductions, footnotes and cross-references are left out, and small-caps "Lord" is printed LORD.
+An `.rvbible` is usually a zipped Digital Bible Library bundle, with one USX file per book. The converter keeps only verse text, as the NIV 84 file does: headings, Psalm titles, acrostic letters, introductions, footnotes and cross-references are left out, and small-caps "Lord" is printed LORD. Older ones, like the RSV, hold a SQLite database of plain verses instead, which the converter also reads.
 
 Things to know when reading the output:
 - **Verse counts differ by translation.** Modern translations leave out a few verses that the NKJV and NASB keep (Matthew 17:21, for example), and the CSB prints Acts 24:6–8 as verse 6. These are the translations, not conversion errors.
 - **Combined verses:** the NLT prints 24 pairs of verses in Numbers 1–2 as one ("20-21"). The text is kept under the first number, so the second comes back empty.
+- **The Message is written in paragraphs,** numbered as ranges ("Psalm 23:1-3"). Each range is kept under its first verse, so only about 13,000 of 31,000 verse numbers have text: Psalm 23:1 returns verses 1–3, and Psalm 23:2 comes back empty. Bolls carries the Message split into single verses, so unless you need ProPresenter's exact text, leave `msg.json` unloaded and let Bolls supply it.
+- **The RSV file is repaired by rule.** ProPresenter's RSV uses straight quotes and lost some em dashes, so both are restored by rule; check RSV slides by eye. It also has no James 1:8 (the database runs it into verse 7) or John 7:53.
 - **A loaded file comes before Bolls.** Once a translation's file is loaded, its text comes from the file instead of Bolls, and the compare box says "local file". That includes the ESV check on load when `esv.json` is loaded.
 
 ## Using the output in ProPresenter
