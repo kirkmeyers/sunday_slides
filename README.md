@@ -10,6 +10,7 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 
 - **Four ways to load requests:** the Load requests button, dragging the `.txt` onto the page, pasting the text into the Paste text box (⌘Enter builds), or a `#outline=` link (the listener's "Open in Sunday Slides" button on Start Here).
 - **Scripture the Sunday way:** one verse per slide, no verse numbers in the text, and the passage's full reference (for example, "Acts 27:21-25") on each slide. A verse too tall for the text box is split between sentences. Poetry (Psalms, Proverbs, Job, Song of Solomon, Lamentations) is set in its printed lines.
+- **References without verse text:** some communicators' manuscripts give only references (Dave Bruskas's sermon notes). A `Scripture:` entry with no `>` lines gets its passage from Bolls, or from a translation file loaded in Settings, one slide per verse, in the request's translation. The panel notes it once so the operator can check the verse ranges. References are read as manuscripts write them, including "I Thessalonians" and a trailing period ("Romans 14:17.").
 - **Checked against the ESV:** on load, each verse is compared with the ESV from the Bolls Bible API.
   - Spacing slips like "brothersand" are fixed.
   - When the manuscript quotes only the start of a verse, the rest of the verse is shown dimmed.

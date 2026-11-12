@@ -212,3 +212,23 @@ test('a justified run of scripture slides shares one width that avoids one-word 
   fitRunWidths(left, { scripture: { text: { ...el, style: { ...style, align: 'left' } } } }, measure, metricsFor);
   assert.equal(left[0].widthDelta, 0);
 });
+
+test('Roman-numeral books and trailing punctuation in references', () => {
+  assert.equal(parseReference('I Thessalonians 5:1-4').bookId, 52);
+  assert.equal(parseReference('II Corinthians 4:6').bookId, 47);
+  assert.equal(parseReference('III John 1:2').bookId, 64);
+  assert.equal(parseReference('Isaiah 61:1-3').bookId, 23); // not "1 saiah"
+  const r = parseReference('Romans 14:17.');
+  assert.equal(r.bookId, 45);
+  assert.equal(r.endVerse, 17);
+});
+
+test('a cue after the last passage stays on its last slide when the passage is rebuilt', async () => {
+  const { passageSlides } = await import('../src/slides.js');
+  const slides = buildSlides(parseRequestFile('Cue: Video\nScripture: 1 Thessalonians 5:1-2\nCue: Say Anything slide'));
+  assert.deepEqual(slides[0].endCues, ['Say Anything slide']);
+  assert.equal(slides[0].ref.endVerse, 2);
+  const rebuilt = passageSlides(slides[0], [{ n: 1, text: 'Now concerning' }, { n: 2, text: 'For you yourselves' }], 'ESV', slides[0].cues, slides[0].endCues);
+  assert.deepEqual(rebuilt[0].cues, ['Video']);
+  assert.deepEqual(rebuilt[1].cues, ['Say Anything slide']);
+});

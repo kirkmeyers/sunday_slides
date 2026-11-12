@@ -158,7 +158,9 @@ export function translationName(code) {
 const POETIC_BOOK_IDS = new Set([18, 19, 20, 22, 25]);
 
 export function lookupBook(raw) {
-  const key = raw.toLowerCase().replace(/\s+/g, '').replace(/\./g, '');
+  // "I Thessalonians", "II Kings", "III John": Roman numerals for the book's number
+  const arabic = raw.trim().replace(/^(III|II|I)(?=[\s.])/i, n => String(n.length));
+  const key = arabic.toLowerCase().replace(/\s+/g, '').replace(/\./g, '');
   return BOOK_MAP[key] || null;
 }
 
@@ -227,7 +229,8 @@ async function localChapter(code, bookId, chapter) {
  * or "Acts 27:44-28:2". Returns null if it isn't a reference we understand.
  */
 export function parseReference(raw, defaultTranslation = 'ESV') {
-  const m = raw.trim().match(/^(.+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(?:(\d+):)?(\d+))?)?\s*(?:\(([^)]+)\))?$/);
+  // Ignore punctuation a manuscript leaves after a reference ("Romans 14:17.")
+  const m = raw.trim().replace(/[.,;:]+$/, '').match(/^(.+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(?:(\d+):)?(\d+))?)?\s*(?:\(([^)]+)\))?$/);
   if (!m) return null;
   const book = lookupBook(m[1]);
   if (!book) return null;

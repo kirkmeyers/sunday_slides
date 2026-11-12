@@ -208,6 +208,7 @@ async function loadRequestText(text, sourceLabel) {
   renderAll();
   const n = state.slides.length;
   showToast(`Loaded ${n} slide${n === 1 ? '' : 's'}${sourceLabel ? ` from ${sourceLabel}` : ''}.`);
+  await fillMissingText();
   if ($('verify-esv').checked) verifyScripture();
 }
 
@@ -233,9 +234,61 @@ async function buildFromPaste() {
   await loadRequestText(text, 'pasted text');
 }
 
+// ---------- Fetching verse text the request didn't include ----------
+/**
+ * Some communicators' manuscripts give only references (Dave Bruskas's sermon
+ * notes). The request format lets a Scripture entry come without `>` lines, and
+ * the tool fetches the passage itself: from Bolls or a translation file loaded
+ * in Settings, in the request's translation, one slide per verse.
+ */
+async function fillMissingText() {
+  const passages = [];
+  for (let i = 0; i < state.slides.length; i++) {
+    const s = state.slides[i];
+    if (s.kind !== 'scripture' || !s.ref || !s.needsText || s.edited) continue;
+    if (passages.some(p => p.group === s.group)) continue;
+    const group = state.slides.filter(x => x.group === s.group);
+    if (group.every(x => x.needsText && !x.edited)) passages.push({ group: s.group, first: group[0] });
+  }
+  const fetchable = passages.filter(p => canFetchTranslation(p.first.ref.translation) && (p.first.ref.endChapter ?? p.first.ref.chapter) === p.first.ref.chapter);
+  if (!fetchable.length) return;
+  const status = $('verify-status');
+  let filled = 0;
+  for (const [k, { group, first }] of fetchable.entries()) {
+    status.textContent = `Getting verse text for ${first.ref.label}… ${k + 1} of ${fetchable.length}`;
+    const { bookId, chapter, verse: start, endVerse, translation } = first.ref;
+    const chapterText = await fetchChapter(bookId, chapter, translation);
+    if (!chapterText) continue;
+    const verses = [];
+    for (let n = start; n <= (endVerse ?? start); n++) {
+      const text = chapterText.find(c => c.verse === n)?.text || '';
+      verses.push({ n, text, manuscript: '' });
+    }
+    if (!verses.some(v => v.text)) continue;
+    const groupSlides = state.slides.filter(x => x.group === group);
+    const rebuilt = relayout(passageSlides(first, verses, translation, groupSlides.flatMap(x => x.cues), groupSlides.flatMap(x => x.endCues || [])))
+      .map(x => ({ ...x, fetched: true }));
+    rebuilt[0].checks = first.checks.filter(c => !/^No verse text in the request file/.test(typeof c === 'string' ? c : c.text));
+    const at = state.slides.findIndex(x => x.group === group);
+    const count = state.slides.filter(x => x.group === group).length;
+    state.slides.splice(at, count, ...rebuilt);
+    filled += 1;
+  }
+  status.textContent = filled
+    ? `Got the verse text for ${filled} passage${filled === 1 ? '' : 's'} the request didn’t include.`
+    : 'Couldn’t reach Bolls for the verse text. Check the connection, then switch the translation on each passage to try again.';
+  // One note for the operator, not one per passage
+  if (filled) {
+    const names = [...new Set(fetchable.map(p => translationName(p.first.ref.translation)))].join(', ');
+    state.loadWarnings = [...state.loadWarnings, `The request had no verse text for ${filled} passage${filled === 1 ? '' : 's'}, so the tool used the ${names}. Check the verse ranges against the sermon.`];
+  }
+  renderAll();
+}
+
 // ---------- Checking scripture against the ESV ----------
 async function verifyScripture() {
-  const targets = state.slides.filter(s => s.kind === 'scripture' && s.ref && s.verseText && canFetchTranslation(s.ref.translation));
+  // Fetched text is the translation itself, so there's nothing to check it against
+  const targets = state.slides.filter(s => s.kind === 'scripture' && s.ref && s.verseText && !s.fetched && canFetchTranslation(s.ref.translation));
   if (!targets.length || state.verifying) return;
   state.verifying = true;
   const status = $('verify-status');
@@ -825,7 +878,7 @@ async function changeTranslation(code) {
   }
 
   const cues = group.flatMap(s => s.cues);
-  const rebuilt = relayout(passageSlides(group[0], verses, code, cues));
+  const rebuilt = relayout(passageSlides(group[0], verses, code, cues, group.flatMap(s => s.endCues || [])));
   if (missing) {
     rebuilt[0].checks = [...rebuilt[0].checks, { esv: true, danger: true, text: !canFetchTranslation(code)
       ? `Bolls doesn’t carry the ${translationName(code)}; type or paste the verse text on each slide, or load its translation file in Settings.`

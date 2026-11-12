@@ -100,10 +100,18 @@ export function referenceLabel(slide) {
 /**
  * Rebuild a passage's slides in another translation, one slide per verse
  * (before automatic line breaks). `verses` is [{ n, text }]; a verse with no
- * text becomes a "text needed" slide. Cues stay on the first slide.
+ * text becomes a "text needed" slide. Cues stay on the first slide, except
+ * `endCues` (cues after the sermon's last entry), which stay on the last.
  */
-export function passageSlides(first, verses, translation, cues) {
+export function passageSlides(first, verses, translation, cues, endCues = []) {
   const reference = first.ref.label;
+  // Cues that came after the passage (the sermon's last cues) stay on its last slide
+  const lead = [...cues];
+  for (const c of endCues) {
+    const at = lead.indexOf(c);
+    if (at >= 0) lead.splice(at, 1);
+  }
+  const last = verses.length - 1;
   return verses.map((v, i) => makeSlide('scripture', {
     group: first.group,
     text: v.text,
@@ -111,7 +119,8 @@ export function passageSlides(first, verses, translation, cues) {
     manuscript: v.manuscript,
     reference,
     ref: { ...first.ref, verse: v.n, translation },
-    cues: i === 0 ? cues : [],
+    cues: [...(i === 0 ? lead : []), ...(i === last ? endCues : [])],
+    ...(i === last && endCues.length ? { endCues: [...endCues] } : {}),
     checks: i === 0 ? first.checks.filter(c => !(typeof c === 'object' && c.esv)) : [],
     needsText: !v.text,
   }));
@@ -173,7 +182,7 @@ export function buildSlides(parsed) {
           text: v.text,
           verseText: v.text, // the manuscript's verse, for checking against the ESV
           reference,
-          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation },
+          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: ref.endVerse },
           manuscript: v.text,
           // Entry-level notes only on the entry's first slide
           checks: i === 0 ? [...entry.checks, ...split.warnings] : [],
@@ -184,7 +193,13 @@ export function buildSlides(parsed) {
   });
 
   // Cues after the last slide ride on the last slide
-  if (pendingCues.length && slides.length) slides[slides.length - 1].cues.push(...pendingCues);
+  // Cues after the last entry ride on the last slide; remember which, so a
+  // passage rebuilt later (fetched text, another translation) keeps them at its end
+  if (pendingCues.length && slides.length) {
+    const last = slides[slides.length - 1];
+    last.cues.push(...pendingCues);
+    last.endCues = [...pendingCues];
+  }
   return slides;
 }
 
