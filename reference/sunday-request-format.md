@@ -46,7 +46,7 @@ Each entry starts with a type and a colon.
 | `> ` | The verse text, on the lines right after a `Scripture:` line, as the communicator wrote it in the manuscript. Verse numbers stay inline. | `> 9 “I myself was convinced…` |
 | `Quote:` | A quote. The quote comes first, then ` – ` and who said it. | `Quote: “You have, like no other person…” – Charles Swindoll` |
 | `Text:` | Any other on-screen text: a question, a prompt, a list item. One slide. | `Text: There was a time in my life when…` |
-| `Slide N:` | One slide in a slide-by-slide list, as for a Night of Prayer and Worship. A reference puts that whole range on one slide (split only if it's too tall), in the translation in parentheses. Anything else is a text slide. | `Slide 3: Colossians 1:16 (NASB 1995)` |
+| `Slide N:` | One slide in a slide-by-slide list, as for a Night of Prayer and Worship. A reference puts that whole range on one slide (the text shrinks to fit if it's long), in the translation in parentheses. Anything else is a text slide. | `Slide 3: Colossians 1:16 (NASB 1995)` |
 | `Cue:` | A production cue at this point in the sermon (pink in TA's manuscripts). Not a slide; it's for the operator, and the tool can turn it into a slide note or a placeholder. | `Cue: Show Truman Show poster` |
 
 Notes for the tool:

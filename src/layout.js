@@ -123,6 +123,15 @@ export function withWidth(element, delta) {
 }
 
 /**
+ * A text element at a slide's own font size (slide.textSize, in pt): a range
+ * listed as one slide shrinks to fit the box instead of splitting.
+ */
+export function withSize(element, size) {
+  if (!size || size === element.style.size) return element;
+  return { ...element, style: { ...element.style, size } };
+}
+
+/**
  * One-word last lines: paragraphs (text between line breaks) that wrap and end
  * on a single word.
  */

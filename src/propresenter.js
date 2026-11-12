@@ -186,6 +186,8 @@ function buildBaseSlide(slide, layouts, size, dimOpacity) {
       if (element === layout.text) {
         text = slide.kind === 'blank' || slide.needsText ? '' : slide.text;
         rtf = fillRtf(element.rtf, text, dimOpacity);
+        // A range shrunk to fit one slide: RTF sizes are in half-points
+        if (slide.textSize) rtf = rtf.replace(/\\fs\d+/g, `\\fs${Math.round(slide.textSize * 2)}`);
       } else if (element === layout.reference) {
         text = slide.kind === 'blank' ? '' : slide.reference || '';
         rtf = fillRtf(element.rtf, text, dimOpacity);

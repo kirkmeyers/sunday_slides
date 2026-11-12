@@ -6,7 +6,7 @@ import { setFontMap, measure, fontMetrics, clearMetricsCache, drawSlide, renderS
 import { fetchChapter, compareVerse, canFetchTranslation, textSource, translationName, TRANSLATIONS } from './src/bible.js';
 import { readLocalFonts, useFont, saveLocalFont, removeLocalFont, fontNames } from './src/local-fonts.js';
 import { restoreLocalBibles, saveLocalBible, removeLocalBible, validateBible, verseCount } from './src/local-bibles.js';
-import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText, withWidth } from './src/layout.js';
+import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText, withWidth, withSize } from './src/layout.js';
 import { createTextBox, bindEditable, textToHtml, selectionOffsets, setSelectionOffsets } from './src/inline-editor.js';
 import { exportBundle } from './src/propresenter.js';
 import {
@@ -536,7 +536,7 @@ function updateOverflow(slide) {
     slide.overflow = false;
     return;
   }
-  const el = withWidth(layout.text, slide.widthDelta);
+  const el = withSize(withWidth(layout.text, slide.widthDelta), slide.textSize);
   const lines = wrapLines(applyCase(slide.text || '', el.style), textArea(el).w, measure, el.style).length;
   slide.overflow = lines > maxLinesFor(el, fontMetrics(el.style));
 }
@@ -575,7 +575,7 @@ function renderSlideLayer() {
 
   const layout = state.layouts[slide.layout];
   const placeholders = { scripture: 'Verse text', nameplate: 'Communicator' };
-  const main = createTextBox(withWidth(layout.text, slide.widthDelta), { placeholder: placeholders[slide.kind] || 'Slide text' });
+  const main = createTextBox(withSize(withWidth(layout.text, slide.widthDelta), slide.textSize), { placeholder: placeholders[slide.kind] || 'Slide text' });
   main.editor.innerHTML = textToHtml(slide.needsText ? '' : slide.text);
   bindEditable(main.editor, { onSplit: splitAtCursor }, text => {
     slide.text = text;

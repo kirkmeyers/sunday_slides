@@ -245,3 +245,17 @@ test('slide-by-slide lists: one slide per line, theme and date headers', async (
   assert.equal(slides[1].ref.translation, 'NASB_1995');
   assert.equal(stripStudyMarkers('created, [both] in the heavens', 'NASB'), 'created, both in the heavens');
 });
+
+test('a range listed as one slide shrinks to fit instead of splitting', async () => {
+  const { layoutSlides } = await import('../src/slides.js');
+  // 10px a character at size 10 (scaled with size); a 100px box, 2 lines
+  const style = { align: 'center', size: 10, lineMultiple: 1, leading: 0 };
+  const layouts = { scripture: { text: { bounds: { x: 0, y: 0, w: 110, h: 20 }, style } } };
+  const measure = (s, st) => s.length * st.size;
+  const metricsFor = st => ({ ascent: st.size * 0.8, descent: st.size * 0.2 });
+  const slide = { kind: 'scripture', layout: 'scripture', text: 'aaaa bbbb cccc dddd eeee', source: 'aaaa bbbb cccc dddd eeee', ref: { oneSlide: true, bookId: 51, verse: 15 }, cues: [], checks: [] };
+  const out = layoutSlides([slide], layouts, measure, metricsFor);
+  assert.equal(out.length, 1);
+  assert.ok(out[0].textSize < 10);
+  assert.equal(out[0].overflow, false);
+});

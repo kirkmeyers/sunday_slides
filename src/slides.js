@@ -22,7 +22,7 @@
  */
 
 import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
-import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans } from './layout.js';
+import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize } from './layout.js';
 
 let nextId = 1;
 export function newId() {
@@ -231,6 +231,12 @@ export function layoutSlides(slides, layouts, measure, metricsFor) {
       continue;
     }
 
+    // A range listed as one slide (Slide N: lines) shrinks to fit rather than splitting
+    if (slide.kind === 'scripture' && slide.ref?.oneSlide) {
+      out.push(shrinkToFit(slide, layouts[slide.layout].text, measure, metricsFor));
+      continue;
+    }
+
     const poetic = slide.kind === 'scripture' && slide.ref && isPoeticBook(slide.ref.bookId);
     let text = poetic ? poeticLines(source) : source;
     const maxLines = maxLinesFor(el, metricsFor(style));
@@ -269,7 +275,7 @@ const runWidthCache = new Map();
  * it; slides edited by hand follow their run. Changes slides in place.
  */
 export function fitRunWidths(slides, layouts, measure, metricsFor) {
-  const inRun = s => s.kind === 'scripture' && s.layout && layouts[s.layout]?.text.style.align === 'justify';
+  const inRun = s => s.kind === 'scripture' && !s.textSize && s.layout && layouts[s.layout]?.text.style.align === 'justify';
   let i = 0;
   while (i < slides.length) {
     if (!inRun(slides[i])) {
@@ -322,5 +328,26 @@ function bestRunWidth(run, el, measure, metricsFor) {
     }
   }
   return best;
+}
+
+// The smallest a one-slide range may shrink to, as a share of the theme's size
+const MIN_TEXT_SCALE = 0.6;
+
+/**
+ * Fit a whole range on one slide at the largest font size (whole points) where
+ * it isn't too tall; slide.textSize records it when smaller than the theme's.
+ */
+function shrinkToFit(slide, el, measure, metricsFor) {
+  const source = slide.source || slide.text;
+  const base = el.style.size;
+  const width = textArea(el).w;
+  for (let size = base; size >= Math.round(base * MIN_TEXT_SCALE); size -= 1) {
+    const sized = withSize(el, size);
+    const text = sized.style.align === 'justify' ? source : avoidShortLastLine(source, width, measure, sized.style);
+    if (wrapLines(applyCase(text, sized.style), width, measure, sized.style).length <= maxLinesFor(sized, metricsFor(sized.style))) {
+      return { ...slide, text, textSize: size === base ? undefined : size, parts: 1, overflow: false };
+    }
+  }
+  return { ...slide, text: source, textSize: Math.round(base * MIN_TEXT_SCALE), parts: 1, overflow: true };
 }
 
