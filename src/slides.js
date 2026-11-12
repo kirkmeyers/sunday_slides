@@ -175,14 +175,16 @@ export function buildSlides(parsed) {
       const shownRef = { ...ref, startVerse: split.startVerse };
       const label = formatReference(shownRef);
       const reference = label; // the translation goes in the label, not on the slide
-      const verses = split.verses.length ? split.verses : [{ n: ref.startVerse, text: '' }];
+      let verses = split.verses.length ? split.verses : [{ n: ref.startVerse, text: '' }];
+      // A slide-by-slide list puts the whole range on one slide (it may still split if too tall)
+      if (entry.oneSlide) verses = [{ n: verses[0].n, text: verses.map(v => v.text).filter(Boolean).join(' ') }];
       verses.forEach((v, i) => {
         add(makeSlide('scripture', {
           group,
           text: v.text,
           verseText: v.text, // the manuscript's verse, for checking against the ESV
           reference,
-          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: ref.endVerse },
+          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: ref.endVerse, ...(entry.oneSlide ? { oneSlide: true } : {}) },
           manuscript: v.text,
           // Entry-level notes only on the entry's first slide
           checks: i === 0 ? [...entry.checks, ...split.warnings] : [],

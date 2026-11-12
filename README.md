@@ -10,6 +10,7 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 
 - **Four ways to load requests:** the Load requests button, dragging the `.txt` onto the page, pasting the text into the Paste text box (⌘Enter builds), or a `#outline=` link (the listener's "Open in Sunday Slides" button on Start Here).
 - **Scripture the Sunday way:** one verse per slide, no verse numbers in the text, and the passage's full reference (for example, "Acts 27:21-25") on each slide. A verse too tall for the text box is split between sentences. Poetry (Psalms, Proverbs, Job, Song of Solomon, Lamentations) is set in its printed lines.
+- **Slide-by-slide lists:** a request can list slides directly, as for a Night of Prayer and Worship: `Slide 3: Colossians 1:16 (NASB 1995)`. Each line is one slide holding that whole range, in the translation in its parentheses. A `# theme: nopaw` header picks the theme, and `# date:` sets the service date. Paste the list into Paste text.
 - **References without verse text:** some communicators' manuscripts give only references (Dave Bruskas's sermon notes). A `Scripture:` entry with no `>` lines gets its passage from Bolls, or from a translation file loaded in Settings, one slide per verse, in the request's translation. The panel notes it once so the operator can check the verse ranges. References are read as manuscripts write them, including "I Thessalonians" and a trailing period ("Romans 14:17.").
 - **Checked against the ESV:** on load, each verse is compared with the ESV from the Bolls Bible API.
   - Spacing slips like "brothersand" are fixed.
@@ -153,7 +154,9 @@ Currently included:
 - **Sunday - Life of Jacob:** Gotham text with Acros references above the verse (justified), and a nameplate.
 - **Sunday Acts - Fall:** Lato Light text, Oswald SemiBold references.
 
-Sunday Generic and NOPAW come next. The Theme menu remembers the last theme used.
+- **NOPAW:** a DM Serif Text reference over centered Crimson verse text, plus a Neue Haas Grotesk point (licensed, like Gotham). Crimson Text stands in for Crimson Roman when it isn't installed.
+
+Sunday Generic comes next. The Theme menu remembers the last theme used.
 
 **Nameplate.** When the theme has a nameplate slide, the deck starts with one: the communicator's name, with the sermon title beneath, both taken from the request file's `# communicator:` and `# title:` lines. Edit it on the slide like any other. With a theme that has no nameplate, it falls back to the Point layout.
 

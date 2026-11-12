@@ -430,6 +430,9 @@ export async function fetchChapter(bookId, chapter, translation = 'ESV') {
  */
 export function stripStudyMarkers(text, code) {
   if (code === 'KJV') return text.replace(/<S[\s\S]*?<\/S>/gi, '');
+  // Bolls brackets the NASB's supplied words ("[both] in the heavens"); the printed
+  // NASB sets them in italics, so on a slide they're just words
+  if (code === 'NASB' || code === 'NASB_1995') return text.replace(/\[([^\]]*)\]/g, '$1');
   if (code === 'CSB17') {
     return text
       .replace(/<sup[\s\S]*?<\/sup>/gi, '')

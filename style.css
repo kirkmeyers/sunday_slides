@@ -5,6 +5,9 @@
 @font-face { font-family: 'Oswald'; font-weight: 400; font-style: normal; font-display: block; src: url('./src/fonts/oswald-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Oswald'; font-weight: 500; font-style: normal; font-display: block; src: url('./src/fonts/oswald-latin-500-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Oswald'; font-weight: 600; font-style: normal; font-display: block; src: url('./src/fonts/oswald-latin-600-normal.woff2') format('woff2'); }
+/* NOPAW slide fonts (SIL Open Font License). Crimson Text stands in for the theme's Crimson Roman. */
+@font-face { font-family: 'DM Serif Text'; font-weight: 400; font-style: normal; font-display: block; src: url('./src/fonts/dm-serif-text-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crimson Text'; font-weight: 400; font-style: normal; font-display: block; src: local('Crimson Roman'), local('Crimson-Roman'), url('./src/fonts/crimson-text-latin-400-normal.woff2') format('woff2'); }
 
 :root {
   /* Watermark palette */

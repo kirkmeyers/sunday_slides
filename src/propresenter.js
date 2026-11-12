@@ -215,7 +215,7 @@ const GROUP_COLORS = {
 export function slideLabel(slide) {
   const firstLine = (slide.text || '').replace(/[{}]/g, '').split('\n').join(' ');
   switch (slide.kind) {
-    case 'scripture': return slide.ref ? `${referenceLabel(slide)} v${slide.ref.verse}` : slide.reference;
+    case 'scripture': return slide.ref && !slide.ref.oneSlide ? `${referenceLabel(slide)} v${slide.ref.verse}` : referenceLabel(slide);
     case 'quote': return `Quote – ${slide.reference || 'unknown'}`;
     case 'placeholder': return `PLACEHOLDER: ${slide.text}`;
     case 'nameplate': return `Nameplate – ${firstLine}`;

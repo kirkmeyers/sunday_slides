@@ -232,3 +232,16 @@ test('a cue after the last passage stays on its last slide when the passage is r
   assert.deepEqual(rebuilt[0].cues, ['Video']);
   assert.deepEqual(rebuilt[1].cues, ['Say Anything slide']);
 });
+
+test('slide-by-slide lists: one slide per line, theme and date headers', async () => {
+  const { stripStudyMarkers } = await import('../src/bible.js');
+  const p = parseRequestFile('# theme: nopaw\n# date: 2026-11-12\nSlide 1: Colossians 1:15-20 (ESV)\nSlide 2: Colossians 1:16 (NASB 1995)\nSlide 3: Pray together');
+  assert.equal(p.header.theme, 'nopaw');
+  assert.equal(p.header.service, '2026-11-12');
+  assert.deepEqual(p.entries.map(e => [e.type, Boolean(e.oneSlide)]), [['scripture', true], ['scripture', true], ['text', false]]);
+  const slides = buildSlides(p);
+  assert.equal(slides.filter(s => s.group === slides[0].group).length, 1); // the whole range, one slide
+  assert.equal(slides[0].ref.endVerse, 20);
+  assert.equal(slides[1].ref.translation, 'NASB_1995');
+  assert.equal(stripStudyMarkers('created, [both] in the heavens', 'NASB'), 'created, both in the heavens');
+});

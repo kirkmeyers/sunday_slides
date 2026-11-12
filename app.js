@@ -14,9 +14,16 @@ import {
 } from './src/links.js';
 import actsFall from './src/themes/acts-fall/index.js';
 import lifeOfJacob from './src/themes/life-of-jacob/index.js';
+import nopaw from './src/themes/nopaw/index.js';
 import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 
-const THEMES = [lifeOfJacob, actsFall];
+const THEMES = [lifeOfJacob, actsFall, nopaw];
+
+/** The theme a request's "# theme:" line names ("nopaw", "_NOPAW", "Life of Jacob"), or null. */
+function themeNamed(value) {
+  const key = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^sunday/, '');
+  return THEMES.find(t => key(t.id) === key(value) || key(t.name) === key(value)) || null;
+}
 
 // Licensed fonts across all themes (Gotham, Acros): each theme font with
 // installed names (`local`), keyed by its PostScript name
@@ -197,6 +204,12 @@ async function loadRequestText(text, sourceLabel) {
     showToast('No slide requests found in that file.', 'warn');
     return;
   }
+  // A request can name its theme (a Night of Prayer and Worship uses NOPAW)
+  const named = parsed.header.theme && themeNamed(parsed.header.theme);
+  if (named && named !== state.theme) {
+    await loadTheme(named);
+    $('theme-select').value = named.id;
+  }
   state.header = parsed.header;
   state.flags = parsed.flags;
   state.loadWarnings = parsed.warnings;
@@ -259,11 +272,13 @@ async function fillMissingText() {
     const { bookId, chapter, verse: start, endVerse, translation } = first.ref;
     const chapterText = await fetchChapter(bookId, chapter, translation);
     if (!chapterText) continue;
-    const verses = [];
+    let verses = [];
     for (let n = start; n <= (endVerse ?? start); n++) {
       const text = chapterText.find(c => c.verse === n)?.text || '';
       verses.push({ n, text, manuscript: '' });
     }
+    // One slide for the whole range when the request listed it as one slide
+    if (first.ref.oneSlide) verses = [{ n: start, text: verses.map(v => v.text).filter(Boolean).join(' '), manuscript: '' }];
     if (!verses.some(v => v.text)) continue;
     const groupSlides = state.slides.filter(x => x.group === group);
     const rebuilt = relayout(passageSlides(first, verses, translation, groupSlides.flatMap(x => x.cues), groupSlides.flatMap(x => x.endCues || [])))
@@ -288,7 +303,7 @@ async function fillMissingText() {
 // ---------- Checking scripture against the ESV ----------
 async function verifyScripture() {
   // Fetched text is the translation itself, so there's nothing to check it against
-  const targets = state.slides.filter(s => s.kind === 'scripture' && s.ref && s.verseText && !s.fetched && canFetchTranslation(s.ref.translation));
+  const targets = state.slides.filter(s => s.kind === 'scripture' && s.ref && s.verseText && !s.fetched && !s.ref.oneSlide && canFetchTranslation(s.ref.translation));
   if (!targets.length || state.verifying) return;
   state.verifying = true;
   const status = $('verify-status');
@@ -418,7 +433,7 @@ function slideBadges(slide) {
 }
 
 function cardCaption(slide) {
-  if (slide.kind === 'scripture') return `${referenceLabel(slide)}${slide.ref ? ` · v${slide.ref.verse}` : ''}`;
+  if (slide.kind === 'scripture') return `${referenceLabel(slide)}${slide.ref && !slide.ref.oneSlide ? ` · v${slide.ref.verse}` : ''}`;
   if (slide.kind === 'quote') return slide.reference;
   if (slide.kind === 'blank') return '';
   return plainText(slide.text).replace(/\n/g, ' ');

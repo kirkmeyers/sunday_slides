@@ -1,3 +1,4 @@
+import { parseReference } from './bible.js';
 /**
  * Parse a Sunday request file (format "sunday-requests 1", see
  * reference/sunday-request-format.md) into its header and entries.
@@ -56,6 +57,17 @@ export function parseRequestFile(text) {
       continue;
     }
 
+    // A slide-by-slide list ("Slide 3: Colossians 1:16 (NASB 1995)", as for a
+    // Night of Prayer and Worship): each line is one slide. A reference becomes a
+    // scripture slide holding its whole range; anything else is a text slide.
+    const slide = line.match(/^Slide\s*\d+\s*:\s*(.+)$/i);
+    if (slide) {
+      const value = slide[1].trim();
+      const isRef = Boolean(parseReference(value, header.translation || 'ESV'));
+      entries.push({ type: isRef ? 'scripture' : 'text', value, lines: [], checks: [], ...(isRef ? { oneSlide: true } : {}) });
+      continue;
+    }
+
     const m = line.match(/^([A-Za-z]+):\s*(.*)$/);
     const type = m && ENTRY_TYPES[m[1].toLowerCase()];
     if (!type) {
@@ -65,6 +77,8 @@ export function parseRequestFile(text) {
     entries.push({ type, value: m[2].trim(), lines: [], checks: [] });
   }
 
+  // "# date:" is how a hand-written request names the service date
+  if (!header.service && header.date) header.service = header.date;
   if (header.format && !/^sunday-requests 1\b/.test(header.format)) {
     warnings.push(`Request file format "${header.format}" is newer than this tool knows; some lines may be ignored.`);
   }
