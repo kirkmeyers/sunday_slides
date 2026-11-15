@@ -39,6 +39,20 @@ function readImageFill(el) {
 }
 
 /**
+ * A shape's solid color fill, as [r, g, b, alpha] (0-255, alpha 0-1), when
+ * the fill is turned on (Fill.4) and isn't an image: Sunday Generic's
+ * lower-third bar and white reference tab.
+ */
+function readColorFill(el) {
+  const fill = getMessage(el, 9);
+  if (!fill || asInt(get(fill, 4)) !== 1 || getMessage(fill, 3)) return null;
+  const c = getMessage(fill, 1);
+  if (!c) return null;
+  const ch = n => asDouble(get(c, n));
+  return [Math.round(ch(1) * 255), Math.round(ch(2) * 255), Math.round(ch(3) * 255), get(c, 4) ? ch(4) : 1];
+}
+
+/**
  * Pull formatting out of a Cocoa RTF string. ProPresenter stores text styling
  * in RTF; the values here are in points, which equal pixels on the slide canvas.
  */
@@ -96,6 +110,8 @@ function readElement(slideElementBytes) {
     style: hasText ? { ...readRtfStyle(rtf), caps } : null,
     valign: textMsg ? ['top', 'middle', 'bottom'][asInt(get(textMsg, 6))] || 'top' : 'top',
     image,
+    // Only shapes: a text box's own background isn't drawn
+    color: hasText ? null : readColorFill(el),
     raw: slideElementBytes, // Slide.Element bytes, reused for export
   };
 }

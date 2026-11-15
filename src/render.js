@@ -122,6 +122,14 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
   ctx.restore();
   if (!slide.layout || slide.kind === 'blank') return;
   const layout = layouts[slide.layout];
+  // Solid shapes (bars, tabs) go underneath everything else
+  for (const el of layout.slide.elements) {
+    if (!el.color || el === layout.text || el === layout.reference) continue;
+    ctx.globalAlpha = el.opacity * el.color[3];
+    ctx.fillStyle = rgba(el.color.slice(0, 3), 1);
+    ctx.fillRect(el.bounds.x, el.bounds.y, el.bounds.w, el.bounds.h);
+    ctx.globalAlpha = 1;
+  }
   for (const el of layout.slide.elements) {
     if (el === layout.text) {
       if (!options.skipText) drawText(ctx, withSize(withWidth(el, slide.widthDelta), slide.textSize), slide.needsText ? '' : slide.text, dimOpacity);

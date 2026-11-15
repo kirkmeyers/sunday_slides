@@ -205,6 +205,30 @@ export function buildSlides(parsed) {
   return slides;
 }
 
+/** Point layouts by line count: 'point' is one line, then 'point2', 'point3'... */
+export const POINT_LAYOUT = /^point(\d*)$/;
+const pointKey = n => (n <= 1 ? 'point' : `point${n}`);
+
+/**
+ * Themes with a template per line count (Sunday Generic: One, Two, Three and
+ * Four Line) pick the one that fits: the text is balanced in the one-line
+ * template's box, and its line count picks the template. A template with a
+ * smaller font (Four Line) re-balances in its own box. Returns null for themes
+ * with a single point template.
+ */
+export function pointByLines(slide, source, layouts, measure) {
+  if (!layouts.point2 || !POINT_LAYOUT.test(slide.layout || '')) return null;
+  let most = 1;
+  while (layouts[pointKey(most + 1)]) most += 1;
+  const balance = el => balanceLines(source, textArea(el).w, measure, el.style);
+  const lines = (t, el) => wrapLines(t, textArea(el).w, measure, el.style).length;
+  const one = layouts.point.text;
+  const n = Math.min(lines(balance(one), one), most);
+  const el = layouts[pointKey(n)].text;
+  const text = balance(el);
+  return { ...slide, layout: pointKey(n), text, overflow: lines(text, el) > most };
+}
+
 /**
  * Apply automatic line breaks and split verses too long for one slide.
  * Slides the operator edited by hand are left as they are.
@@ -227,7 +251,7 @@ export function layoutSlides(slides, layouts, measure, metricsFor) {
     const source = slide.source || slide.text;
 
     if (slide.kind === 'point' || slide.kind === 'text') {
-      out.push({ ...slide, text: balanceLines(source, width, measure, style) });
+      out.push(pointByLines(slide, source, layouts, measure) || { ...slide, text: balanceLines(source, width, measure, style) });
       continue;
     }
 

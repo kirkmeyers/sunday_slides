@@ -15,9 +15,10 @@ import {
 import actsFall from './src/themes/acts-fall/index.js';
 import lifeOfJacob from './src/themes/life-of-jacob/index.js';
 import nopaw from './src/themes/nopaw/index.js';
+import sundayGeneric from './src/themes/sunday-generic/index.js';
 import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 
-const THEMES = [lifeOfJacob, actsFall, nopaw];
+const THEMES = [lifeOfJacob, sundayGeneric, actsFall, nopaw];
 
 /** The theme a request's "# theme:" line names ("nopaw", "_NOPAW", "Life of Jacob"), or null. */
 function themeNamed(value) {
