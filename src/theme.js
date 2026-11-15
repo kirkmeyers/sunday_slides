@@ -79,9 +79,12 @@ export function readRtfStyle(rtf) {
   const body = rtf.split('\\partightenfactor0').pop();
   const cf = body.match(/\\cf(\d+)/);
   const rgb = (cf && colors[+cf[1]]) || [255, 255, 255];
+  // Bold switched on for the text (\b, not \b0): Sunday Generic's reference
+  const bold = /^(?:\s|\\[A-Za-z]+-?\d* ?)*?\\b(?![A-Za-z0-9])/.test(body);
 
   return {
     font,
+    bold,
     size: fs ? +fs[1] / 2 : 72,
     lineMultiple: sl ? +sl[1] / 240 : 1,
     leading: leading ? +leading[1] / 20 : 0,

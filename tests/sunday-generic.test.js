@@ -35,6 +35,14 @@ test('every Sunday Generic template is 4K, the 1080 ones scaled 2x', () => {
   assert.equal(L.nameplate.reference.style.size, 76);
   assert.equal(L.nameplate.reference.style.letterSpacing, 6);
   assert.equal(L.nameplate.reference.style.caps, true);
+  // Bold switch: the reference and the name are bold, the verse text regular
+  assert.equal(L.scripture.reference.style.bold, true);
+  assert.equal(L.nameplate.text.style.bold, true);
+  assert.equal(L.scripture.text.style.bold, false);
+  assert.equal(L.point.text.style.bold, false);
+  // Front to back: reference text, white tab, verse text, dark bar
+  const order = L.scripture.slide.elements.map(e => (e.name || (e.color?.[0] > 200 ? 'tab' : 'bar')));
+  assert.deepEqual(order, ['Bible Reference', 'tab', 'Bible Text', 'bar']);
   // Scripture was already 4K: unchanged
   assert.equal(L.scripture.text.style.size, 96);
   assert.equal(L.scripture.reference.style.size, 108);

@@ -20,6 +20,9 @@ export default {
     // Free (OFL), bundled in src/fonts
     'ArchivoRoman-Regular': { family: 'Archivo', weight: 400 },
     'ArchivoRoman-Thin': { family: 'Archivo', weight: 100 },
+    // The reference and the nameplate name are Archivo Regular with ProPresenter's
+    // bold switch on; listed so the bold face loads before text is measured
+    'Archivo-Bold': { family: 'Archivo', weight: 700 },
   },
   layouts: {
     // White reference tab above the verse text, on a dark lower-third bar

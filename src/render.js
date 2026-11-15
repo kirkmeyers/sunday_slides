@@ -16,8 +16,11 @@ export function setFontMap(map) {
 
 export function cssFont(style) {
   const f = fontMap[style.font] || { family: 'Lato', weight: 400 };
+  // ProPresenter's bold switch (\b) on a regular font: the family's bold face.
+  // A font that's already heavier (Acts Fall's Oswald SemiBold) stays as it is.
+  const weight = style.bold && f.weight <= 400 ? 700 : f.weight;
   // Lato stands in when a licensed theme font isn't installed on this computer
-  return `${f.weight} ${style.size}px "${f.family}", "Lato", sans-serif`;
+  return `${weight} ${style.size}px "${f.family}", "Lato", sans-serif`;
 }
 
 function applyFont(ctx, style) {
@@ -122,16 +125,15 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
   ctx.restore();
   if (!slide.layout || slide.kind === 'blank') return;
   const layout = layouts[slide.layout];
-  // Solid shapes (bars, tabs) go underneath everything else
-  for (const el of layout.slide.elements) {
-    if (!el.color || el === layout.text || el === layout.reference) continue;
-    ctx.globalAlpha = el.opacity * el.color[3];
-    ctx.fillStyle = rgba(el.color.slice(0, 3), 1);
-    ctx.fillRect(el.bounds.x, el.bounds.y, el.bounds.w, el.bounds.h);
-    ctx.globalAlpha = 1;
-  }
-  for (const el of layout.slide.elements) {
-    if (el === layout.text) {
+  // ProPresenter lists a slide's elements front to back (Sunday Generic:
+  // reference text, white tab, verse text, dark bar), so draw them in reverse
+  for (const el of [...layout.slide.elements].reverse()) {
+    if (el.color && el !== layout.text && el !== layout.reference) {
+      ctx.globalAlpha = el.opacity * el.color[3];
+      ctx.fillStyle = rgba(el.color.slice(0, 3), 1);
+      ctx.fillRect(el.bounds.x, el.bounds.y, el.bounds.w, el.bounds.h);
+      ctx.globalAlpha = 1;
+    } else if (el === layout.text) {
       if (!options.skipText) drawText(ctx, withSize(withWidth(el, slide.widthDelta), slide.textSize), slide.needsText ? '' : slide.text, dimOpacity);
     } else if (el === layout.reference) {
       if (!options.skipText) drawText(ctx, el, slide.reference, dimOpacity);

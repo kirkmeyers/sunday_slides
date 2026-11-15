@@ -11,6 +11,7 @@
 /* Sunday Generic slide font (SIL Open Font License) */
 @font-face { font-family: 'Archivo'; font-weight: 100; font-style: normal; font-display: block; src: url('./src/fonts/archivo-latin-100-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Archivo'; font-weight: 400; font-style: normal; font-display: block; src: url('./src/fonts/archivo-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-weight: 700; font-style: normal; font-display: block; src: url('./src/fonts/archivo-latin-700-normal.woff2') format('woff2'); }
 
 :root {
   /* Watermark palette */
