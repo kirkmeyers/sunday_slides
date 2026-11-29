@@ -70,6 +70,13 @@ export function parseRequestFile(text) {
 
     const m = line.match(/^([A-Za-z]+):\s*(.*)$/);
     const type = m && ENTRY_TYPES[m[1].toLowerCase()];
+    // A line with no type right after a point or text continues it on a new line:
+    // the rest of a list ("Point: S – Scripture", "O – Observation", ...)
+    const prev = entries[entries.length - 1];
+    if (!type && prev && (prev.type === 'point' || prev.type === 'text')) {
+      prev.value += `\n${line}`;
+      continue;
+    }
     if (!type) {
       warnings.push(`Unrecognized line skipped: "${line.slice(0, 60)}"`);
       continue;

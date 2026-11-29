@@ -13,7 +13,7 @@ import {
   decode, encode, get, getMessage, setField, asInt,
   stringField, messageField, varintField, doubleField, floatField,
 } from './protobuf.js';
-import { parseRuns, withWidth } from './layout.js';
+import { parseRuns, slideTextElement } from './layout.js';
 import { KIND_LABELS, referenceLabel } from './slides.js';
 
 const encoder = new TextEncoder();
@@ -188,12 +188,14 @@ function buildBaseSlide(slide, layouts, size, dimOpacity) {
         rtf = fillRtf(element.rtf, text, dimOpacity);
         // A range shrunk to fit one slide: RTF sizes are in half-points
         if (slide.textSize) rtf = rtf.replace(/\\fs\d+/g, `\\fs${Math.round(slide.textSize * 2)}`);
+        // A list: left-aligned lines (the box is narrowed and centered below)
+        if (slide.align === 'left') rtf = rtf.replace(/\\q[cjr](?![a-z])/g, '\\ql');
       } else if (element === layout.reference) {
         text = slide.kind === 'blank' ? '' : slide.reference || '';
         rtf = fillRtf(element.rtf, text, dimOpacity);
       }
       const length = text ? parseRuns(text).reduce((n, r) => n + r.text.length, 0) : 0;
-      const bounds = element === layout.text && slide.widthDelta ? withWidth(element, slide.widthDelta).bounds : null;
+      const bounds = element === layout.text && slide.widthDelta ? slideTextElement(slide, element).bounds : null;
       fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds)) });
     }
   }

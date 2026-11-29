@@ -4,7 +4,7 @@
  * content bar) and its text boxes, filled with the slide's text.
  */
 
-import { wrapLines, linePitch, baselineOffset, textArea, applyCase, withWidth, withSize } from './layout.js';
+import { wrapLines, linePitch, baselineOffset, textArea, applyCase, slideTextElement } from './layout.js';
 
 const measureCanvas = document.createElement('canvas');
 const measureCtx = measureCanvas.getContext('2d');
@@ -134,7 +134,7 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
       ctx.fillRect(el.bounds.x, el.bounds.y, el.bounds.w, el.bounds.h);
       ctx.globalAlpha = 1;
     } else if (el === layout.text) {
-      if (!options.skipText) drawText(ctx, withSize(withWidth(el, slide.widthDelta), slide.textSize), slide.needsText ? '' : slide.text, dimOpacity);
+      if (!options.skipText) drawText(ctx, slideTextElement(slide, el), slide.needsText ? '' : slide.text, dimOpacity);
     } else if (el === layout.reference) {
       if (!options.skipText) drawText(ctx, el, slide.reference, dimOpacity);
     } else if (el.image && assets[el.image]) {

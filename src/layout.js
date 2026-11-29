@@ -131,6 +131,26 @@ export function withSize(element, size) {
   return { ...element, style: { ...element.style, size } };
 }
 
+/** A text element with a slide's own alignment (a list is left-aligned in a centered box). */
+export function withAlign(element, align) {
+  if (!align || align === element.style.align) return element;
+  return { ...element, style: { ...element.style, align } };
+}
+
+/** A slide's main text element: its own width, size and alignment over the theme's. */
+export function slideTextElement(slide, element) {
+  return withAlign(withSize(withWidth(element, slide.widthDelta), slide.textSize), slide.align);
+}
+
+// A list line starts with a short marker: "S – Scripture", "1. Pray", "• Read", "a) Ask"
+const LIST_LINE = /^(?:[•·▪◦*-]|\S{1,3}[.)]|\S{1,3}\s*[–—-])\s+\S/;
+
+/** Two or more lines, each starting with a list marker. */
+export function isList(text) {
+  const lines = plainText(text).split('\n').map(l => l.trim()).filter(Boolean);
+  return lines.length >= 2 && lines.every(l => LIST_LINE.test(l));
+}
+
 /**
  * One-word last lines: paragraphs (text between line breaks) that wrap and end
  * on a single word.

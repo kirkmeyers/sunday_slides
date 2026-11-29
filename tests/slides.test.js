@@ -259,3 +259,31 @@ test('a range listed as one slide shrinks to fit instead of splitting', async ()
   assert.ok(out[0].textSize < 10);
   assert.equal(out[0].overflow, false);
 });
+
+test('lines after a point continue it as a list; lists are left-aligned in a centered box', async () => {
+  const { isList, slideTextElement } = await import('../src/layout.js');
+  const { fitLists } = await import('../src/slides.js');
+  const p = parseRequestFile('Point: S – Scripture\nO – Observation\nA – Application\nP – Prayer\nPoint: Faith-Filled Obedience');
+  assert.equal(p.warnings.length, 0);
+  assert.equal(p.entries[0].value, 'S – Scripture\nO – Observation\nA – Application\nP – Prayer');
+  assert.equal(isList(p.entries[0].value), true);
+  assert.equal(isList('Faith-Filled Obedience'), false);
+  assert.equal(isList('For God so loved the world\nthat he gave his only Son'), false);
+  // A 1000px box: the list's box shrinks to its widest line and stays centered
+  const el = { bounds: { x: 0, y: 0, w: 1010, h: 600 }, style: { align: 'center', size: 10, lineMultiple: 1, leading: 0 } };
+  const slides = [{ kind: 'point', layout: 'point', text: p.entries[0].value }];
+  fitLists(slides, { point: { text: el } }, s => s.length * 10, () => ({ ascent: 8, descent: 2 }));
+  assert.equal(slides[0].align, 'left');
+  const box = slideTextElement(slides[0], el);
+  assert.equal(box.style.align, 'left');
+  assert.ok(box.bounds.w < 200);
+  assert.equal(box.bounds.x + box.bounds.w / 2, 505); // still centered
+});
+
+test('author-first quotes and "(attached)" pictures', async () => {
+  assert.deepEqual(splitQuote('St. Augustine: “Man’s Maker was made man.”'), { text: 'Man’s Maker was made man.', author: 'St. Augustine' });
+  assert.deepEqual(splitQuote('“You have, like no other person…” – Charles Swindoll'), { text: 'You have, like no other person…', author: 'Charles Swindoll' });
+  const slides = buildSlides(parseRequestFile('Point: Emery SOAP Picture (attached)'));
+  assert.equal(slides[0].kind, 'placeholder');
+  assert.equal(slides[0].text, 'Emery SOAP Picture');
+});

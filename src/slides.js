@@ -22,7 +22,7 @@
  */
 
 import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
-import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize } from './layout.js';
+import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
 
 let nextId = 1;
 export function newId() {
@@ -63,8 +63,11 @@ function stripOuterQuotes(text) {
 /** "“Quote…” – Charles Swindoll" -> { text, author } */
 export function splitQuote(value) {
   const m = value.match(/^(.*\S)\s+[–—-]\s+([^–—]+)$/);
-  if (!m) return { text: stripOuterQuotes(value), author: '' };
-  return { text: stripOuterQuotes(m[1]), author: m[2].trim() };
+  if (m) return { text: stripOuterQuotes(m[1]), author: m[2].trim() };
+  // Author first: St. Augustine: “Man’s Maker was made man…”
+  const first = value.match(/^([^“”"]{2,60}?):\s*([“"].*)$/);
+  if (first) return { text: stripOuterQuotes(first[2]), author: first[1].trim() };
+  return { text: stripOuterQuotes(value), author: '' };
 }
 
 function makeSlide(kind, fields) {
@@ -148,13 +151,19 @@ export function buildSlides(parsed) {
       return;
     }
     if (entry.type === 'point' || entry.type === 'text') {
+      // "Emery SOAP Picture (attached)": an image from the manuscript, not words for the screen
+      const attached = entry.value.match(/^(.*?)\s*\((?:attached|see attached)\)\s*$/i);
+      if (attached) {
+        add(makeSlide('placeholder', { group, layout: null, text: attached[1], source: attached[1], checks: [...entry.checks] }));
+        return;
+      }
       add(makeSlide(entry.type, { group, text: smartQuotes(entry.value), checks: [...entry.checks] }));
       return;
     }
     if (entry.type === 'quote') {
       const q = splitQuote(smartQuotes(entry.value));
       const checks = [...entry.checks];
-      if (!q.author) checks.push('No author found after " – ".');
+      if (!q.author) checks.push('No author found (“quote” – Name, or Name: “quote”).');
       add(makeSlide('quote', { group, text: q.text, reference: q.author, checks }));
       return;
     }
@@ -303,7 +312,7 @@ export function fitRunWidths(slides, layouts, measure, metricsFor) {
   let i = 0;
   while (i < slides.length) {
     if (!inRun(slides[i])) {
-      if (slides[i].widthDelta) slides[i].widthDelta = 0; // e.g. after switching to a left-aligned theme
+      if (slides[i].widthDelta && slides[i].kind === 'scripture') slides[i].widthDelta = 0; // e.g. after switching to a left-aligned theme
       i += 1;
       continue;
     }
@@ -373,5 +382,40 @@ function shrinkToFit(slide, el, measure, metricsFor) {
     }
   }
   return { ...slide, text: source, textSize: Math.round(base * MIN_TEXT_SCALE), parts: 1, overflow: true };
+}
+
+/**
+ * Lists on point and text slides (lines like "S – Scripture"): left-aligned,
+ * in a box narrowed to the widest line and kept centered, so the block sits in
+ * the middle of the bar. Worked out from the current text, so a list typed in
+ * the editor is set the same way. With a template per line count (Sunday
+ * Generic) it takes the first one its lines fit at full size: four list lines
+ * fit the One Line template's 116pt (as built by hand on Nov 29), so the Four
+ * Line template's smaller 108pt isn't needed. Changes slides in place.
+ */
+export function fitLists(slides, layouts, measure, metricsFor) {
+  for (const s of slides) {
+    if ((s.kind !== 'point' && s.kind !== 'text') || !s.layout || !layouts[s.layout]) continue;
+    if (!isList(s.text || '')) {
+      if (s.align) {
+        s.align = undefined;
+        s.widthDelta = 0;
+      }
+      continue;
+    }
+    if (layouts.point2 && POINT_LAYOUT.test(s.layout)) {
+      const count = (s.text || '').split('\n').filter(l => l.trim()).length;
+      let n = 1;
+      while (layouts[pointKey(n + 1)] && count > maxLinesFor(layouts[pointKey(n)].text, metricsFor(layouts[pointKey(n)].text.style))) n += 1;
+      s.layout = pointKey(n);
+    }
+    const el = layouts[s.layout].text;
+    const style = { ...el.style, align: 'left' };
+    const widest = Math.max(...wrapLines(applyCase(s.text, style), Infinity, measure, style).map(l => l.width));
+    // A few px of slack so ProPresenter doesn't wrap the widest line
+    s.widthDelta = Math.min(0, Math.ceil(widest) + 4 - textArea(el).w);
+    s.align = 'left';
+  }
+  return slides;
 }
 
