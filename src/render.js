@@ -5,6 +5,7 @@
  */
 
 import { wrapLines, linePitch, baselineOffset, textArea, applyCase, slideTextElement } from './layout.js';
+import { nameplateFit } from './nameplate.js';
 
 const measureCanvas = document.createElement('canvas');
 const measureCtx = measureCanvas.getContext('2d');
@@ -136,13 +137,16 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
   ctx.restore();
   if (!slide.layout || slide.kind === 'blank') return;
   const layout = layouts[slide.layout];
+  // A nameplate's box behind the text grows or shrinks with the name and title
+  const fit = nameplateFit(slide, layout, measure);
   // ProPresenter lists a slide's elements front to back (Sunday Generic:
   // reference text, white tab, verse text, dark bar), so draw them in reverse
   for (const el of [...layout.slide.elements].reverse()) {
     if (el.color && el !== layout.text && el !== layout.reference) {
       ctx.globalAlpha = el.opacity * el.color[3];
       ctx.fillStyle = rgba(el.color.slice(0, 3), 1);
-      ctx.fillRect(el.bounds.x, el.bounds.y, el.bounds.w, el.bounds.h);
+      const b = el === fit.shape ? fit.shapeBounds : el.bounds;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.globalAlpha = 1;
     } else if (el === layout.text) {
       if (!options.skipText) drawText(ctx, slideTextElement(slide, el), slide.needsText ? '' : slide.text, dimOpacity);

@@ -162,7 +162,34 @@ export function resolveLayouts(themeConfig, parsed) {
       layouts[key] = { key, slide, text: moved, reference };
       continue;
     }
+    if (key === 'nameplate') {
+      layouts[key] = widenNameplate({ key, slide, text, reference });
+      continue;
+    }
     layouts[key] = { key, slide, text, reference };
   }
   return layouts;
+}
+
+// Side margin for a widened nameplate box, in px at 4K
+const NAMEPLATE_MARGIN = 192;
+
+/**
+ * Widen a nameplate's name and title boxes to most of the screen, each about
+ * its own center, so a long staff title stays on one line. The box as the
+ * template had it is kept as .original (nameplate.js sizes things from it).
+ */
+function widenNameplate(layout) {
+  const W = layout.slide.size.w;
+  const widen = el => {
+    if (!el) return el;
+    const center = el.bounds.x + el.bounds.w / 2;
+    const half = Math.min(center, W - center) - NAMEPLATE_MARGIN;
+    if (half * 2 <= el.bounds.w) return el;
+    return { ...el, bounds: { ...el.bounds, x: center - half, w: half * 2 }, original: el };
+  };
+  const text = widen(layout.text);
+  const reference = widen(layout.reference);
+  layout.slide.elements = layout.slide.elements.map(e => (e === layout.text ? text : e === layout.reference ? reference : e));
+  return { ...layout, text, reference };
 }

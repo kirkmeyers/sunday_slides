@@ -10,6 +10,7 @@ import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setD
 import { createTextBox, bindEditable, textToHtml, selectionOffsets, setSelectionOffsets } from './src/inline-editor.js';
 import { exportBundle, slideLabel } from './src/propresenter.js';
 import { staffTitle } from './src/team.js';
+import { nameplateFit, OPERATOR_BUILD } from './src/nameplate.js';
 import {
   compressDeckPayload, decompressDeckPayload, decompressOutlinePayload, encodeOutlineLink,
 } from './src/links.js';
@@ -411,6 +412,7 @@ function slideIssues(slide) {
   const issues = slide.checks.map(c => (typeof c === 'string' ? { text: c } : c));
   if (slide.needsText) issues.push({ danger: true, text: 'Verse text needed.' });
   if (slide.overflow) issues.push({ danger: true, text: 'Text is too tall for the box; split or shorten it.' });
+  if (slide.kind === 'nameplate' && slide.layout && nameplateFit(slide, state.layouts[slide.layout], measure).tooWide) issues.push({ danger: true, text: OPERATOR_BUILD });
   return issues;
 }
 
@@ -1022,6 +1024,7 @@ async function exportProPresenter() {
       size: state.size,
       assets: state.theme.assets,
       dimOpacity: state.dimOpacity,
+      measure,
     });
     downloadBlob(blob, `${name}.probundle`);
     showToast(`Saved ${name}.probundle (${state.slides.length} slides).`);

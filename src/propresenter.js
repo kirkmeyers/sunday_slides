@@ -14,6 +14,7 @@ import {
   stringField, messageField, varintField, doubleField, floatField,
 } from './protobuf.js';
 import { parseRuns, slideTextElement } from './layout.js';
+import { nameplateFit, OPERATOR_BUILD } from './nameplate.js';
 import { KIND_LABELS, referenceLabel } from './slides.js';
 
 const encoder = new TextEncoder();
@@ -176,10 +177,11 @@ function freshUuids(bytes) {
   return out;
 }
 
-function buildBaseSlide(slide, layouts, size, dimOpacity) {
+function buildBaseSlide(slide, layouts, size, dimOpacity, measure) {
   const fields = [];
   const layout = slide.layout ? layouts[slide.layout] : null;
   if (layout) {
+    const fit = nameplateFit(slide, layout, measure);
     for (const element of layout.slide.elements) {
       let rtf = null;
       let text = null;
@@ -195,8 +197,11 @@ function buildBaseSlide(slide, layouts, size, dimOpacity) {
         rtf = fillRtf(element.rtf, text, dimOpacity);
       }
       const length = text ? parseRuns(text).reduce((n, r) => n + r.text.length, 0) : 0;
-      // Always written: a slide's width change or a layout's textBounds can move the box from the template's
-      const bounds = element === layout.text ? slideTextElement(slide, element).bounds : null;
+      // Always written: a slide's width change, a layout's textBounds or a
+      // widened nameplate can move a box from the template's
+      const bounds = element === layout.text ? slideTextElement(slide, element).bounds
+        : element === layout.reference ? element.bounds
+          : element === fit.shape ? fit.shapeBounds : null;
       fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds)) });
     }
   }
@@ -235,7 +240,7 @@ function groupName(slide) {
 }
 
 /** Build the .pro (rv.data.Presentation) bytes. */
-export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.4 } = {}) {
+export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.4, measure } = {}) {
   const items = slides.map(slide => ({ slide, cueUuid: generateUUID() }));
 
   // One cue group per run of slides from the same request entry
@@ -262,8 +267,9 @@ export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.
 
   for (const { slide, cueUuid } of items) {
     const label = slideLabel(slide);
-    const presSlide = [messageField(1, buildBaseSlide(slide, layouts, size, dimOpacity))];
-    const notes = (slide.cues || []).join('\n');
+    const presSlide = [messageField(1, buildBaseSlide(slide, layouts, size, dimOpacity, measure))];
+    const operatorBuild = slide.layout && nameplateFit(slide, layouts[slide.layout], measure).tooWide;
+    const notes = [...(operatorBuild ? [`OPERATOR BUILD: ${OPERATOR_BUILD}`] : []), ...(slide.cues || [])].join('\n');
     if (notes) presSlide.push(messageField(2, [{ field: 1, wire: 2, value: encoder.encode(notesRtf(notes)) }]));
 
     const action = [
@@ -289,9 +295,9 @@ export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.
  * Package a .probundle: the .pro plus the theme images it uses.
  * @param assets  { fileName: url } for the theme's image fills
  */
-export async function exportBundle({ name, slides, layouts, size, assets, dimOpacity }) {
+export async function exportBundle({ name, slides, layouts, size, assets, dimOpacity, measure }) {
   const zip = new JSZip();
-  zip.file(`${name}.pro`, buildPresentation(name, slides, layouts, size, { dimOpacity }));
+  zip.file(`${name}.pro`, buildPresentation(name, slides, layouts, size, { dimOpacity, measure }));
   const used = new Set();
   for (const s of slides) {
     const layout = s.layout && layouts[s.layout];
