@@ -13,17 +13,18 @@ import {
   compressDeckPayload, decompressDeckPayload, decompressOutlinePayload, encodeOutlineLink,
 } from './src/links.js';
 import actsFall from './src/themes/acts-fall/index.js';
+import christmas from './src/themes/christmas/index.js';
 import lifeOfJacob from './src/themes/life-of-jacob/index.js';
 import nopaw from './src/themes/nopaw/index.js';
 import sundayGeneric from './src/themes/sunday-generic/index.js';
 import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 
-const THEMES = [lifeOfJacob, sundayGeneric, actsFall, nopaw];
+const THEMES = [christmas, lifeOfJacob, sundayGeneric, actsFall, nopaw];
 
-/** The theme a request's "# theme:" line names ("nopaw", "_NOPAW", "Life of Jacob"), or null. */
+/** The theme a request's "# theme:" line names ("nopaw", "_NOPAW", "Life of Jacob", "Advent"), or null. */
 function themeNamed(value) {
   const key = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^sunday/, '');
-  return THEMES.find(t => key(t.id) === key(value) || key(t.name) === key(value)) || null;
+  return THEMES.find(t => [t.id, t.name, ...(t.aliases || [])].some(n => key(n) === key(value))) || null;
 }
 
 // Licensed fonts across all themes (Gotham, Acros): each theme font with
@@ -171,7 +172,9 @@ async function loadTheme(config) {
   clearMetricsCache();
   // Wait for the slide fonts before anything is measured
   const missing = await loadLicensedFonts(config);
-  await Promise.all(Object.values(config.fonts).filter(f => !f.local).map(f => document.fonts.load(`${f.weight} 100px "${f.family}"`)));
+  // Bundled fonts, plus the bold face a regular font switches to under ProPresenter's bold (\b)
+  const faces = Object.values(config.fonts).filter(f => !f.local).flatMap(f => (f.weight <= 400 ? [f.weight, 700] : [f.weight]).map(w => `${w} 100px "${f.family}"`));
+  await Promise.all(faces.map(face => document.fonts.load(face)));
   await document.fonts.ready;
   $('font-status').hidden = !missing.length;
   $('font-status-text').textContent = missing.length

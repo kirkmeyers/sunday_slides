@@ -8,6 +8,9 @@
 /* NOPAW slide fonts (SIL Open Font License). Crimson Text stands in for the theme's Crimson Roman. */
 @font-face { font-family: 'DM Serif Text'; font-weight: 400; font-style: normal; font-display: block; src: url('./src/fonts/dm-serif-text-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Crimson Text'; font-weight: 400; font-style: normal; font-display: block; src: local('Crimson Roman'), local('Crimson-Roman'), url('./src/fonts/crimson-text-latin-400-normal.woff2') format('woff2'); }
+/* Christmas: Crimson Semibold (points) and Crimson Roman with bold on (references) */
+@font-face { font-family: 'Crimson Text'; font-weight: 600; font-style: normal; font-display: block; src: local('Crimson Semibold'), local('Crimson-Semibold'), url('./src/fonts/crimson-text-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Crimson Text'; font-weight: 700; font-style: normal; font-display: block; src: local('Crimson Bold'), local('Crimson-Bold'), url('./src/fonts/crimson-text-latin-700-normal.woff2') format('woff2'); }
 /* Sunday Generic slide font (SIL Open Font License) */
 @font-face { font-family: 'Archivo'; font-weight: 100; font-style: normal; font-display: block; src: url('./src/fonts/archivo-latin-100-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Archivo'; font-weight: 400; font-style: normal; font-display: block; src: url('./src/fonts/archivo-latin-400-normal.woff2') format('woff2'); }

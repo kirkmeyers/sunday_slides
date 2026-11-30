@@ -1,0 +1,40 @@
+// "Christmas" lower thirds (Advent 2026, also called More Than a Story, and
+// Christmas Eve). There's no ProPresenter theme file for this series, so
+// Theme.bin was made from the approved deck's three slides with
+// scripts/pro-to-theme.js ("Christmas Eve 26 L3 - APPROVED.pro"). Each slide's
+// background art is a full-frame PNG, bundled here.
+
+import themeUrl from './Theme.bin?url';
+import nameplateUrl from './2026_CMAS_NP.png?url';
+import pointUrl from './2026_CMAS_Points.png?url';
+import scriptureUrl from './2026_CMAS_L3.png?url';
+
+export default {
+  id: 'christmas',
+  name: 'Christmas',
+  // Other names a request's "# theme:" line may use
+  aliases: ['Advent', 'More Than a Story', 'Christmas Eve'],
+  themeUrl,
+  assets: {
+    '2026_CMAS_NP.png': nameplateUrl,
+    '2026_CMAS_Points.png': pointUrl,
+    '2026_CMAS_L3.png': scriptureUrl,
+  },
+  fonts: {
+    // Crimson is free (SIL Open Font License): Crimson Text is bundled and
+    // stands in when Crimson isn't installed. The bold reference is Crimson
+    // Roman with ProPresenter's bold switch, so it uses the 700 weight.
+    'Crimson-Roman': { family: 'Crimson Text', weight: 400 },
+    'Crimson-Semibold': { family: 'Crimson Text', weight: 600 },
+    // Licensed: the installed copy, or a font file loaded in Settings
+    'NewIconSerif-Regular': { family: 'New Icon Serif', weight: 400, local: ['New Icon Serif', 'NewIconSerif-Regular'], file: 'New Icon Serif.otf' },
+  },
+  layouts: {
+    // The deck's text boxes aren't named, so these pick them in order:
+    // the reference (0) sits in the gold tab above the verse text (1)
+    scripture: { slide: 'Advent 26 Scripture', text: 1, reference: 0 },
+    point: { slide: 'Advent 26 Point' },
+    // Communicator's name, with the sermon title beneath
+    nameplate: { slide: 'Advent 26 Nameplate', text: 'Name', reference: 'Title' },
+  },
+};

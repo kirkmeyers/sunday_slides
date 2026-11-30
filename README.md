@@ -153,16 +153,27 @@ The PNG export is a backup. It produces transparent 3840×2160 images that can b
 A theme is a folder in `src/themes/`. It holds a copy of the ProPresenter theme file (`Theme.bin`), its image assets, and an `index.js` that says which template slide and text boxes each kind of slide uses, and which bundled web fonts stand in for the theme's fonts. Text box positions, sizes, fonts, alignment, line spacing and colors are read from the theme file itself.
 
 Currently included:
+- **Christmas:** the lower thirds for Advent (also called More Than a Story) and Christmas Eve 2026. A request can name it `# theme: christmas`, `advent`, `more than a story` or `christmas eve`. Crimson text over the series art, with the reference in the gold tab above the verse, a Crimson Semibold point, and a New Icon Serif nameplate (licensed, like Gotham). Crimson Text is bundled for Crimson. This series came as an approved deck rather than a theme, so its `Theme.bin` was made from the deck's three slides (see below), and its background art is bundled.
 - **Sunday - Life of Jacob:** Gotham text with Acros references above the verse (justified), and a nameplate.
 - **Sunday Acts - Fall:** Lato Light text, Oswald SemiBold references.
 
 - **NOPAW:** a DM Serif Text reference over centered Crimson verse text, plus a Neue Haas Grotesk point (licensed, like Gotham). Crimson Text stands in for Crimson Roman when it isn't installed.
 
-Sunday Generic comes next. The Theme menu remembers the last theme used.
+- **Sunday Generic:** Archivo text, with point templates by line count.
+
+The Theme menu remembers the last theme used.
+
+**A series that comes as a deck.** When a series is designed as an approved ProPresenter presentation instead of a theme, export it as a bundle, unzip it, and make a theme file from its `.pro`:
+
+```
+node scripts/pro-to-theme.js "Christmas Eve 26 L3 - APPROVED.pro" src/themes/christmas/Theme.bin
+```
+
+Each slide becomes a template named after its slide label, and the slide's images (copied from the bundle) go in the theme folder's `assets`. When the deck's text boxes aren't named, a layout can pick them by their order among the slide's text boxes (`text: 1, reference: 0`).
 
 **Nameplate.** When the theme has a nameplate slide, the deck starts with one: the communicator's name, with the sermon title beneath, both taken from the request file's `# communicator:` and `# title:` lines. Edit it on the slide like any other. With a theme that has no nameplate, it falls back to the Point layout.
 
-**Licensed fonts.** Free fonts (Lato, Oswald) are bundled. Licensed ones (Gotham and Acros for Life of Jacob) are never committed or published. Porch Slides handles its fonts the same way. For each theme font, the site uses, in order:
+**Licensed fonts.** Free fonts (Lato, Oswald) are bundled. Licensed ones (Gotham and Acros for Life of Jacob, New Icon Serif for Christmas) are never committed or published. Porch Slides handles its fonts the same way. For each theme font, the site uses, in order:
 1. **The installed font.** Install it the normal way with Font Book on the computer that builds the slides, and restart Chrome. This is the default.
 2. **A font file kept in the browser (backup).** When a font isn't installed, the panel flags it under the Theme menu with a **Load font files** button (also in **Settings → Theme fonts**). Choose the files once (`Gotham-Book.otf`, `Gotham-Light.otf`, `Acros.ttf`) and the browser keeps them (IndexedDB). They're used only for fonts that aren't installed. This also covers Safari, which doesn't let pages use fonts you install, and fonts activated through Adobe Fonts, which browsers can't see.
 3. **Otherwise Lato stands in.** The preview's line breaks may differ, but the ProPresenter bundle still names the theme's fonts.

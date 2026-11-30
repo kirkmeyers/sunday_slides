@@ -149,9 +149,10 @@ export function resolveLayouts(themeConfig, parsed) {
     const slide = parsed.slides[spec.slide];
     if (!slide) throw new Error(`Theme "${themeConfig.name}" has no slide named "${spec.slide}"`);
     const textEls = slide.elements.filter(e => e.rtf);
-    const pick = name => (name ? slide.elements.find(e => e.name === name) : textEls[0]) || null;
+    // A box by name, or by its place among the slide's text boxes (for a deck whose boxes aren't named)
+    const pick = name => (typeof name === 'number' ? textEls[name] : name ? slide.elements.find(e => e.name === name) : textEls[0]) || null;
     const text = pick(spec.text);
-    const reference = spec.reference ? pick(spec.reference) : null;
+    const reference = spec.reference != null ? pick(spec.reference) : null;
     if (!text) throw new Error(`Theme layout "${key}" has no text element`);
     layouts[key] = { key, slide, text, reference };
   }
