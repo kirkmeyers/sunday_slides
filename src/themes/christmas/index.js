@@ -43,6 +43,9 @@ export default {
     // to fit four (2026-11-30), the most a point may use
     point: { slide: 'Advent 26 Point', textBounds: { y: 1397, h: 657 } },
     // Communicator's name, with the sermon title beneath
-    nameplate: { slide: 'Advent 26 Nameplate', text: 'Name', reference: 'Title' },
+    // Moved down from the deck's place, as set in ProPresenter (2026-11-30);
+    // the text sits a little higher than the art, so the room above the name
+    // and below the title (its letters, not the comma) is the same
+    nameplate: { slide: 'Advent 26 Nameplate', text: 'Name', reference: 'Title', moveY: 86, textMoveY: 77.5 },
   },
 };

@@ -154,21 +154,36 @@ export function resolveLayouts(themeConfig, parsed) {
     const text = pick(spec.text);
     const reference = spec.reference != null ? pick(spec.reference) : null;
     if (!text) throw new Error(`Theme layout "${key}" has no text element`);
-    // A layout can move or resize its text box from the template's (textBounds:
-    // any of x, y, w, h); the preview, layout and export all use the new box
-    if (spec.textBounds) {
-      const moved = { ...text, bounds: { ...text.bounds, ...spec.textBounds } };
-      slide.elements = slide.elements.map(e => (e === text ? moved : e));
-      layouts[key] = { key, slide, text: moved, reference };
+    // moveY: move the whole slide (art and text) down from the template's
+    // place; textMoveY: move its text boxes by this instead
+    if (spec.moveY || spec.textMoveY) {
+      const moved = new Map();
+      slide.elements = slide.elements.map(e => {
+        const dy = e.rtf && spec.textMoveY != null ? spec.textMoveY : spec.moveY || 0;
+        if (!dy) return e;
+        const m = { ...e, bounds: { ...e.bounds, y: e.bounds.y + dy }, moved: true };
+        moved.set(e, m);
+        return m;
+      });
+      const after = el => (el && moved.get(el)) || el;
+      layouts[key] = finishLayout(key, spec, slide, after(text), after(reference));
       continue;
     }
-    if (key === 'nameplate') {
-      layouts[key] = widenNameplate({ key, slide, text, reference });
-      continue;
-    }
-    layouts[key] = { key, slide, text, reference };
+    layouts[key] = finishLayout(key, spec, slide, text, reference);
   }
   return layouts;
+}
+
+function finishLayout(key, spec, slide, text, reference) {
+  // A layout can move or resize its text box from the template's (textBounds:
+  // any of x, y, w, h); the preview, layout and export all use the new box
+  if (spec.textBounds) {
+    const moved = { ...text, bounds: { ...text.bounds, ...spec.textBounds } };
+    slide.elements = slide.elements.map(e => (e === text ? moved : e));
+    return { key, slide, text: moved, reference };
+  }
+  if (key === 'nameplate') return widenNameplate({ key, slide, text, reference });
+  return { key, slide, text, reference };
 }
 
 // Side margin for a widened nameplate box, in px at 4K

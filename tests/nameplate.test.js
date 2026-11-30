@@ -7,7 +7,7 @@ import { nameplateFit, rtfSampleText, OPERATOR_BUILD } from '../src/nameplate.js
 
 const theme = id => parseTheme(new Uint8Array(readFileSync(new URL(`../src/themes/${id}/Theme.bin`, import.meta.url))));
 const generic = resolveLayouts({ name: 'Sunday Generic', layouts: { nameplate: { slide: 'Generic Nameplate 2024', text: 'Name', reference: 'Title' } } }, theme('sunday-generic')).nameplate;
-const christmas = resolveLayouts({ name: 'Christmas', layouts: { nameplate: { slide: 'Advent 26 Nameplate', text: 'Name', reference: 'Title' } } }, theme('christmas')).nameplate;
+const christmas = resolveLayouts({ name: 'Christmas', layouts: { nameplate: { slide: 'Advent 26 Nameplate', text: 'Name', reference: 'Title', moveY: 86, textMoveY: 77.5 } } }, theme('christmas')).nameplate;
 // Stand-in widths: 0.5 em per character
 const measure = (s, style) => s.length * style.size * 0.5 + (style.letterSpacing || 0) * s.length;
 const nameplate = (text, reference) => ({ id: 'n', kind: 'nameplate', layout: 'nameplate', text, reference, cues: [], checks: [] });
@@ -54,4 +54,13 @@ test('export writes the widened boxes, the resized shape, and an operator note w
   const tooWide = buildPresentation('x', [nameplate('Lois Wilkie', 'Executive Assistant to Timothy Ateek and David Penuel')], { nameplate: christmas }, size, { measure });
   assert.ok(text(tooWide).includes('OPERATOR BUILD'));
   assert.ok(text(tooWide).includes(OPERATOR_BUILD.slice(0, 30)));
+});
+
+test('Christmas nameplate art and text move down as set in ProPresenter, and the export keeps it', () => {
+  const art = christmas.slide.elements.find(e => e.image);
+  assert.equal(art.bounds.y, 86);
+  assert.equal(christmas.text.bounds.y, 1610.8 + 77.5);
+  assert.equal(christmas.reference.bounds.y, 1783.2 + 77.5);
+  const out = buildPresentation('x', [nameplate('Timothy Ateek', 'Elder, Lead Pastor')], { nameplate: christmas }, { w: 3840, h: 2160 }, { measure });
+  for (const y of [86, 1610.8 + 77.5]) assert.ok(Buffer.from(out).includes(Buffer.from(new Uint8Array(new Float64Array([y]).buffer))), String(y));
 });

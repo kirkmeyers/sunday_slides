@@ -201,7 +201,7 @@ function buildBaseSlide(slide, layouts, size, dimOpacity, measure) {
       // widened nameplate can move a box from the template's
       const bounds = element === layout.text ? slideTextElement(slide, element).bounds
         : element === layout.reference ? element.bounds
-          : element === fit.shape ? fit.shapeBounds : null;
+          : element === fit.shape ? fit.shapeBounds : element.moved ? element.bounds : null;
       fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds)) });
     }
   }
