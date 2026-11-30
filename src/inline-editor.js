@@ -7,8 +7,8 @@
  * dimmed words; these helpers convert between that and the editable HTML.
  */
 
-import { parseRuns, linePitch, TEXT_INSET } from './layout.js';
-import { cssFont, fontMetrics } from './render.js';
+import { parseRuns, linePitch, baselineOffset, TEXT_INSET } from './layout.js';
+import { cssFont, fontMetrics, browserFontMetrics } from './render.js';
 
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -130,9 +130,19 @@ export function createTextBox(element, { placeholder = '' } = {}) {
   editor.spellcheck = true;
   editor.dataset.placeholder = placeholder;
   const [r, g, b] = style.color;
+  // CSS centers the letters in each line; ProPresenter (and the canvas) set
+  // them from the line's top, with the font's line gap and extra leading
+  // below. Shift the text by the difference so it sits where it will in
+  // ProPresenter (Crimson's 120pt reference: about 30px).
+  const pitch = linePitch(style, metrics);
+  const css = browserFontMetrics(style);
+  const cssBaseline = (pitch - (css.ascent + css.descent)) / 2 + css.ascent;
+  const shift = baselineOffset(style, metrics) - cssBaseline;
   Object.assign(editor.style, {
     font: cssFont(style),
-    lineHeight: `${linePitch(style, metrics)}px`,
+    lineHeight: `${pitch}px`,
+    position: 'relative',
+    top: `${shift}px`,
     letterSpacing: `${style.letterSpacing || 0}px`,
     textAlign: style.align, // CSS justifies like ProPresenter: not the last line or lines ending at a break
     textTransform: style.caps ? 'uppercase' : 'none',

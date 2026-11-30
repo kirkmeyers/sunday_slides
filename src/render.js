@@ -51,6 +51,11 @@ export function fontMetrics(style) {
     const { ascent, descent, lineGap = 0 } = declared;
     return { ascent: ascent * style.size, descent: descent * style.size, lineGap: lineGap * style.size };
   }
+  return browserFontMetrics(style);
+}
+
+/** The ascent and descent the browser itself uses for this font (what CSS lines are built from). */
+export function browserFontMetrics(style) {
   const key = cssFont(style);
   if (!metricsCache[key]) {
     applyFont(measureCtx, style);
