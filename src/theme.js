@@ -154,6 +154,14 @@ export function resolveLayouts(themeConfig, parsed) {
     const text = pick(spec.text);
     const reference = spec.reference != null ? pick(spec.reference) : null;
     if (!text) throw new Error(`Theme layout "${key}" has no text element`);
+    // A layout can move or resize its text box from the template's (textBounds:
+    // any of x, y, w, h); the preview, layout and export all use the new box
+    if (spec.textBounds) {
+      const moved = { ...text, bounds: { ...text.bounds, ...spec.textBounds } };
+      slide.elements = slide.elements.map(e => (e === text ? moved : e));
+      layouts[key] = { key, slide, text: moved, reference };
+      continue;
+    }
     layouts[key] = { key, slide, text, reference };
   }
   return layouts;

@@ -37,8 +37,19 @@ export function measure(str, style) {
 }
 
 const metricsCache = {};
-/** Font ascent/descent in px (the font's own line metrics, as Core Text uses). */
+/**
+ * Font ascent, descent and line gap in px (the font's own line metrics, as
+ * Core Text uses). Canvas can't report a font's line gap, so a theme font that
+ * has one (Crimson Roman: a quarter of its size) declares its metrics in the
+ * theme config, in ems. They're used whichever face the browser ends up with,
+ * so line spacing matches ProPresenter even when a stand-in font is drawn.
+ */
 export function fontMetrics(style) {
+  const declared = fontMap[style.font]?.metrics;
+  if (declared) {
+    const { ascent, descent, lineGap = 0 } = declared;
+    return { ascent: ascent * style.size, descent: descent * style.size, lineGap: lineGap * style.size };
+  }
   const key = cssFont(style);
   if (!metricsCache[key]) {
     applyFont(measureCtx, style);

@@ -195,7 +195,8 @@ function buildBaseSlide(slide, layouts, size, dimOpacity) {
         rtf = fillRtf(element.rtf, text, dimOpacity);
       }
       const length = text ? parseRuns(text).reduce((n, r) => n + r.text.length, 0) : 0;
-      const bounds = element === layout.text && slide.widthDelta ? slideTextElement(slide, element).bounds : null;
+      // Always written: a slide's width change or a layout's textBounds can move the box from the template's
+      const bounds = element === layout.text ? slideTextElement(slide, element).bounds : null;
       fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds)) });
     }
   }

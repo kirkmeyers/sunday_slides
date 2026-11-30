@@ -173,6 +173,10 @@ node scripts/pro-to-theme.js "Christmas Eve 26 L3 - APPROVED.pro" src/themes/chr
 
 Each slide becomes a template named after its slide label, and the slide's images (copied from the bundle) go in the theme folder's `assets`. When the deck's text boxes aren't named, a layout can pick them by their order among the slide's text boxes (`text: 1, reference: 0`).
 
+**Theme config extras.**
+- `textBounds` on a layout moves or resizes its text box from the template's (any of `x`, `y`, `w`, `h`); the preview, line fitting and export all use it. Christmas uses it for a point box tall enough for four lines.
+- `metrics` on a font gives its line metrics in ems (`ascent`, `descent`, `lineGap`, from the font's hhea table). ProPresenter counts a font's line gap in every line, but the browser can't see it, so a font with one (Crimson: a quarter of its size) needs this for line spacing to match. With it, Christmas scripture lines sit 135px apart and hold three lines a slide, as in ProPresenter; NOPAW's Crimson verse text is spaced the same way.
+
 **Nameplate.** When the theme has a nameplate slide, the deck starts with one: the communicator's name, with the sermon title beneath, both taken from the request file's `# communicator:` and `# title:` lines. Edit it on the slide like any other. With a theme that has no nameplate, it falls back to the Point layout.
 
 **Licensed fonts.** Free fonts (Lato, Oswald) are bundled. Licensed ones (Gotham and Acros for Life of Jacob, New Icon Serif for Christmas) are never committed or published. Porch Slides handles its fonts the same way. For each theme font, the site uses, in order:

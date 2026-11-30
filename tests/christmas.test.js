@@ -32,3 +32,19 @@ test('each Christmas slide carries its full-frame series art', () => {
   assert.deepEqual(art.map(e => e.image), ['2026_CMAS_NP.png', '2026_CMAS_Points.png', '2026_CMAS_L3.png']);
   for (const e of art) assert.deepEqual([Math.round(e.bounds.w), Math.round(e.bounds.h)], [3840, 2160]);
 });
+
+test('Christmas line spacing counts Crimson’s line gap, as ProPresenter does', async () => {
+  const { linePitch, maxLinesFor } = await import('../src/layout.js');
+  const roman = { ascent: 742 / 1024, descent: 282 / 1024, lineGap: 256 / 1024 };
+  const semibold = { ascent: 1049 / 1024, descent: 243 / 1024, lineGap: 92 / 1024 };
+  const em = (m, size) => ({ ascent: m.ascent * size, descent: m.descent * size, lineGap: m.lineGap * size });
+  const L = resolveLayouts({ ...config, layouts: { ...config.layouts, point: { slide: 'Advent 26 Point', textBounds: { y: 1397, h: 657 } } } }, parseTheme(bytes));
+  // Measured in ProPresenter: verse lines 135px apart, point lines 162px
+  assert.equal(Math.round(linePitch(L.scripture.text.style, em(roman, 100))), 135);
+  assert.equal(Math.round(linePitch(L.point.text.style, em(semibold, 120))), 162);
+  // Three lines of scripture, four of a point
+  assert.equal(maxLinesFor(L.scripture.text, em(roman, 100)), 3);
+  assert.equal(maxLinesFor(L.point.text, em(semibold, 120)), 4);
+  assert.equal(L.point.text.bounds.y, 1397);
+  assert.ok(L.point.slide.elements.includes(L.point.text));
+});

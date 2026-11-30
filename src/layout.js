@@ -89,7 +89,8 @@ export function wrapLines(text, maxWidth, measure, style) {
  * height by the paragraph's line-height multiple and adds any extra leading.
  */
 export function linePitch(style, fontMetrics) {
-  return (fontMetrics.ascent + fontMetrics.descent) * style.lineMultiple + style.leading;
+  // Core Text counts the font's line gap as part of each line
+  return (fontMetrics.ascent + fontMetrics.descent + (fontMetrics.lineGap || 0)) * style.lineMultiple + style.leading;
 }
 
 /**

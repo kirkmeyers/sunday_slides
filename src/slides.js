@@ -245,7 +245,7 @@ export function pointByLines(slide, source, layouts, measure) {
  * @param slides     slide list (not modified)
  * @param layouts    resolved theme layouts
  * @param measure    (str, style) -> width in px
- * @param metricsFor (style) -> { ascent, descent } in px
+ * @param metricsFor (style) -> { ascent, descent, lineGap? } in px
  */
 export function layoutSlides(slides, layouts, measure, metricsFor) {
   const out = [];
