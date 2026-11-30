@@ -8,7 +8,7 @@ import { readLocalFonts, useFont, saveLocalFont, removeLocalFont, fontNames } fr
 import { restoreLocalBibles, saveLocalBible, removeLocalBible, validateBible, verseCount } from './src/local-bibles.js';
 import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText, slideTextElement } from './src/layout.js';
 import { createTextBox, bindEditable, textToHtml, selectionOffsets, setSelectionOffsets } from './src/inline-editor.js';
-import { exportBundle } from './src/propresenter.js';
+import { exportBundle, slideLabel } from './src/propresenter.js';
 import {
   compressDeckPayload, decompressDeckPayload, decompressOutlinePayload, encodeOutlineLink,
 } from './src/links.js';
@@ -645,6 +645,10 @@ function renderEditor() {
   const slide = activeSlide();
   if (!slide) return;
   $('editor-position').textContent = `Slide ${state.active + 1} of ${state.slides.length}`;
+  // The slide's label, as ProPresenter will show it
+  const label = slideLabel(slide) || KIND_LABELS[slide.kind];
+  $('editor-label').textContent = label;
+  $('editor-label').title = label;
   $('edit-kind').querySelector('[value="nameplate"]').hidden = !state.layouts.nameplate;
   $('edit-kind').value = slide.kind;
   const scripture = slide.kind === 'scripture' && slide.ref;
