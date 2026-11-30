@@ -9,6 +9,7 @@ import { restoreLocalBibles, saveLocalBible, removeLocalBible, validateBible, ve
 import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText, slideTextElement } from './src/layout.js';
 import { createTextBox, bindEditable, textToHtml, selectionOffsets, setSelectionOffsets } from './src/inline-editor.js';
 import { exportBundle, slideLabel } from './src/propresenter.js';
+import { staffTitle } from './src/team.js';
 import {
   compressDeckPayload, decompressDeckPayload, decompressOutlinePayload, encodeOutlineLink,
 } from './src/links.js';
@@ -223,7 +224,8 @@ function layoutKey(kind) {
 function fitToTheme(slides, { addNameplate = true } = {}) {
   const fitted = slides.map(s => (s.layout && !state.layouts[s.layout] ? { ...s, layout: layoutKey(s.kind) } : s.kind === 'nameplate' ? { ...s, layout: layoutKey('nameplate') } : s));
   const hasNameplate = fitted.some(s => s.kind === 'nameplate');
-  if (addNameplate && state.layouts.nameplate && !hasNameplate && (state.header.communicator || state.header.title)) fitted.unshift(nameplateSlide(state.header));
+  const communicator = $('communicator').value.trim() || state.header.communicator;
+  if (addNameplate && state.layouts.nameplate && !hasNameplate && communicator) fitted.unshift(nameplateSlide({ ...state.header, communicator }));
   return fitted;
 }
 
@@ -624,7 +626,7 @@ function renderSlideLayer() {
   activeEditable = main.editor;
 
   if (layout.reference && ['scripture', 'quote', 'nameplate'].includes(slide.kind)) {
-    const ref = createTextBox(layout.reference, { placeholder: { quote: 'Author', nameplate: 'Sermon title' }[slide.kind] || 'Reference' });
+    const ref = createTextBox(layout.reference, { placeholder: { quote: 'Author', nameplate: 'Title' }[slide.kind] || 'Reference' });
     ref.editor.innerHTML = textToHtml(slide.reference || '');
     bindEditable(ref.editor, {}, text => {
       slide.reference = text.replace(/[{}]/g, '').replace(/\n/g, ' ');
@@ -1258,6 +1260,17 @@ function bindEvents() {
   $('btn-relayout').addEventListener('click', autoLineBreaks);
   $('btn-use-esv').addEventListener('click', useEsvText);
   $('edit-translation').addEventListener('change', e => changeTranslation(e.target.value));
+  // A new communicator updates the nameplate, unless it was typed over
+  $('communicator').addEventListener('change', e => {
+    const name = e.target.value.trim();
+    const i = state.slides.findIndex(s => s.kind === 'nameplate');
+    const slide = state.slides[i];
+    if (!slide || !name) return;
+    const untouched = plainText(slide.text || '') === (slide.source || '') && (slide.reference || '') === staffTitle(slide.source || '');
+    if (!untouched) return;
+    state.slides[i] = { ...slide, text: name, source: name, reference: staffTitle(name) };
+    renderAll();
+  });
   $('btn-split').addEventListener('click', splitAtCursor);
   $('btn-merge').addEventListener('click', mergeWithNext);
   $('btn-insert-blank').addEventListener('click', () => insertSlide(state.active + 1, blankSlide()));

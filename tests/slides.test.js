@@ -172,13 +172,25 @@ test('strips Strong’s numbers and footnote letters from Bolls text', async () 
   assert.equal(cleanVerseText(stripStudyMarkers('For God<sup>a</sup> so loved ⓑ the world', 'CSB17')), 'For God so loved the world');
 });
 
-test('a nameplate takes the communicator and sermon title from the header', async () => {
+test('a nameplate takes the communicator from the header and their title from the team page', async () => {
   const { nameplateSlide, layoutForKind } = await import('../src/slides.js');
   const slide = nameplateSlide({ communicator: 'Timothy Ateek', title: 'Wrestling with God' });
   assert.equal(slide.kind, 'nameplate');
   assert.equal(slide.text, 'Timothy Ateek');
-  assert.equal(slide.reference, 'Wrestling with God');
+  assert.equal(slide.reference, 'Elder, Lead Pastor');
   assert.equal(layoutForKind('nameplate'), 'nameplate');
+});
+
+test('staff titles match common forms of a name, and stay blank for someone not listed', async () => {
+  const { staffTitle } = await import('../src/team.js');
+  const people = [
+    { name: 'Timothy (TA) Ateek', title: 'Elder, Lead Pastor' },
+    { name: 'Dave Bruskas', title: 'Executive Director of Discipleship' },
+  ];
+  for (const name of ['Timothy Ateek', 'TA Ateek', 'Tim Ateek', 'Ateek', 'timothy ateek']) assert.equal(staffTitle(name, people), 'Elder, Lead Pastor', name);
+  assert.equal(staffTitle('Dave Bruskas', people), 'Executive Director of Discipleship');
+  assert.equal(staffTitle('Guest Speaker', people), '');
+  assert.equal(staffTitle('', people), '');
 });
 
 test('wrapped lines are marked for justified text; the last line and lines before a break are not', async () => {

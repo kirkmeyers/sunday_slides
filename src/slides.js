@@ -21,6 +21,7 @@
  * }
  */
 
+import { staffTitle } from './team.js';
 import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
 import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
 
@@ -47,12 +48,13 @@ export function layoutForKind(kind) {
 }
 
 /**
- * The nameplate (themes that have one): the communicator's name, with the
- * sermon title in the second box. Comes from the request file's header.
+ * The nameplate (themes that have one): the communicator's name, with their
+ * staff title from watermark.org/team in the second box (blank when they
+ * aren't listed there). The name comes from the request file's header.
  */
 export function nameplateSlide(header = {}) {
   const name = (header.communicator || '').trim();
-  return makeSlide('nameplate', { text: name, source: name, reference: (header.title || '').trim() });
+  return makeSlide('nameplate', { text: name, source: name, reference: staffTitle(name) });
 }
 
 /** Strip the outer quote marks a manuscript puts around a quote. */
