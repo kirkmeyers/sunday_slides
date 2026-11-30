@@ -232,15 +232,16 @@ function relayout(slides) {
 }
 
 // ---------- Loading requests ----------
-async function loadRequestText(text, sourceLabel) {
+async function loadRequestText(text, sourceLabel, { keepTheme = false } = {}) {
   const parsed = parseRequestFile(text);
   if (!parsed.entries.length) {
     showToast('No slide requests found in that file.', 'warn');
     return;
   }
   // A request can name its theme (a Night of Prayer and Worship uses NOPAW),
-  // or its series can (a series' theme, archived or not)
-  const named = (parsed.header.theme && themeNamed(parsed.header.theme)) || (parsed.header.series && themeNamed(parsed.header.series));
+  // or its series can (a series' theme, archived or not). The sample keeps
+  // the theme selected, so it previews whichever theme was picked.
+  const named = !keepTheme && ((parsed.header.theme && themeNamed(parsed.header.theme)) || (parsed.header.series && themeNamed(parsed.header.series)));
   if (named && named !== state.theme) {
     await loadTheme(named);
     renderThemeMenu(named);
@@ -1151,7 +1152,7 @@ function bindEvents() {
   });
   $('btn-load-sample').addEventListener('click', () => {
     if (state.slides.some(s => s.edited) && !confirm('Replace the current slides with the sample?')) return;
-    loadRequestText(sampleRequests, 'the Acts 27-28 sample');
+    loadRequestText(sampleRequests, 'the Acts 27-28 sample', { keepTheme: true });
   });
 
   // Drag and drop a request file anywhere

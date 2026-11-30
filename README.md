@@ -44,7 +44,7 @@ npm install
 npm run dev
 ```
 
-Open the address Vite prints, then click **Load sample** to try it with the Acts 27-28 requests from October 25, 2026.
+Open the address Vite prints, then click **Load sample** to try it with the Acts 27-28 requests from October 25, 2026. The sample uses whichever theme is selected, so pick a theme first to preview it.
 
 ```bash
 npm test         # parser, scripture, layout and export tests
