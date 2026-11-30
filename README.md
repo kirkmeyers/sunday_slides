@@ -163,7 +163,7 @@ Currently included:
 
 The Theme menu remembers the last theme used.
 
-**Archived themes.** A finished series' theme is marked `archived: true` in its `index.js`. It drops out of the Theme menu but isn't deleted: a request still loads it when its `# theme:` or `# series:` line names it (for example `# series: Life of Jacob` from the Planning Center plan), and so does a review link made with it. While it's in use the menu shows it, marked archived. A request picks its theme by `# theme:` first, then by `# series:`; when neither names a theme, the tool keeps the one selected.
+**Archived themes.** A finished series' theme is marked `archived: true` in its `index.js`. It moves from the Theme menu's main list to **Archived themes ›** at the bottom, which switches the menu to the old themes (sorted by name), with **‹ Current themes** to go back. A request also loads it when its `# theme:` or `# series:` line names it (for example `# series: Life of Jacob` from the Planning Center plan), and so does a review link made with it. While an archived theme is in use, the menu opens on the archived list. A request picks its theme by `# theme:` first, then by `# series:`; when neither names a theme, the tool keeps the one selected.
 
 **A series that comes as a deck.** When a series is designed as an approved ProPresenter presentation instead of a theme, export it as a bundle, unzip it, and make a theme file from its `.pro`:
 

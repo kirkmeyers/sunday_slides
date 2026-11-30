@@ -22,15 +22,33 @@ import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 const THEMES = [christmas, lifeOfJacob, sundayGeneric, actsFall, nopaw];
 
 /**
- * The Theme menu lists current themes only. An archived theme (archived: true
- * in its config) stays out of the menu but still loads when a request names
- * it, by its "# theme:" line or its "# series:", or from a review link; the
- * menu then shows it, marked archived, while it's in use.
+ * The Theme menu lists current themes, then "Archived themes ›", which swaps
+ * the menu to the old series' themes (archived: true in a theme's config),
+ * sorted by name, with "‹ Current themes" to go back. An archived theme also
+ * loads when a request's "# theme:" or "# series:" line names it, or from a
+ * review link; the menu then opens on the archived list.
  */
-function renderThemeMenu(current) {
-  const shown = THEMES.filter(t => !t.archived || t === current);
-  $('theme-select').innerHTML = shown.map(t => `<option value="${t.id}">${escapeHtml(t.name)}${t.archived ? ' (archived)' : ''}</option>`).join('');
-  if (current) $('theme-select').value = current.id;
+const ARCHIVED = '__archived';
+const CURRENT = '__current';
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+
+function renderThemeMenu(current, view = current?.archived ? 'archived' : 'current') {
+  const option = t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`;
+  // Shown while the menu lists themes other than the one in use
+  const prompt = label => `<option value="" disabled>${label}</option>`;
+  let html;
+  if (view === 'archived') {
+    const archived = THEMES.filter(t => t.archived).sort(byName);
+    html = `<option value="${CURRENT}">‹ Current themes</option>`
+      + (current?.archived ? '' : prompt('Choose an archived theme'))
+      + `<optgroup label="Archived themes">${archived.map(option).join('')}</optgroup>`;
+  } else {
+    html = (current?.archived ? prompt('Choose a theme') : '')
+      + THEMES.filter(t => !t.archived).map(option).join('')
+      + `<option value="${ARCHIVED}">Archived themes ›</option>`;
+  }
+  $('theme-select').innerHTML = html;
+  $('theme-select').value = (view === 'archived') === !!current?.archived ? current.id : '';
 }
 
 /** The theme a request's "# theme:" line names ("nopaw", "_NOPAW", "Life of Jacob", "Advent"), or null. */
@@ -1323,9 +1341,14 @@ function bindEvents() {
   $('verify-esv').addEventListener('change', e => storageSet('verifyEsv', e.target.checked));
 
   $('theme-select').addEventListener('change', async e => {
+    // The two entries that switch between the current and archived lists
+    if (e.target.value === ARCHIVED || e.target.value === CURRENT) {
+      renderThemeMenu(state.theme, e.target.value === ARCHIVED ? 'archived' : 'current');
+      return;
+    }
     const theme = THEMES.find(t => t.id === e.target.value);
     await loadTheme(theme);
-    renderThemeMenu(theme); // drops an archived theme that was in use
+    renderThemeMenu(theme);
     storageSet('theme', theme.id);
     state.slides = relayout(fitToTheme(state.slides));
     renderAll();
@@ -1446,8 +1469,7 @@ async function init() {
   $('dim-value').textContent = `${Math.round(state.dimOpacity * 100)}%`;
   $('verify-esv').checked = storageGet('verifyEsv', true);
   storedFonts = await readLocalFonts(); // the backup, used only for fonts that aren't installed
-  // An archived theme isn't picked from the menu, so a stored one falls back to the first current theme
-  const theme = THEMES.find(t => t.id === storageGet('theme', '') && !t.archived) || THEMES.find(t => !t.archived);
+  const theme = THEMES.find(t => t.id === storageGet('theme', '')) || THEMES.find(t => !t.archived);
   await loadTheme(theme);
   renderThemeMenu(theme);
   renderLocalBibles(await restoreLocalBibles());
