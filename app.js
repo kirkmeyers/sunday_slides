@@ -21,6 +21,18 @@ import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 
 const THEMES = [christmas, lifeOfJacob, sundayGeneric, actsFall, nopaw];
 
+/**
+ * The Theme menu lists current themes only. An archived theme (archived: true
+ * in its config) stays out of the menu but still loads when a request names
+ * it, by its "# theme:" line or its "# series:", or from a review link; the
+ * menu then shows it, marked archived, while it's in use.
+ */
+function renderThemeMenu(current) {
+  const shown = THEMES.filter(t => !t.archived || t === current);
+  $('theme-select').innerHTML = shown.map(t => `<option value="${t.id}">${escapeHtml(t.name)}${t.archived ? ' (archived)' : ''}</option>`).join('');
+  if (current) $('theme-select').value = current.id;
+}
+
 /** The theme a request's "# theme:" line names ("nopaw", "_NOPAW", "Life of Jacob", "Advent"), or null. */
 function themeNamed(value) {
   const key = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^sunday/, '');
@@ -208,11 +220,12 @@ async function loadRequestText(text, sourceLabel) {
     showToast('No slide requests found in that file.', 'warn');
     return;
   }
-  // A request can name its theme (a Night of Prayer and Worship uses NOPAW)
-  const named = parsed.header.theme && themeNamed(parsed.header.theme);
+  // A request can name its theme (a Night of Prayer and Worship uses NOPAW),
+  // or its series can (a series' theme, archived or not)
+  const named = (parsed.header.theme && themeNamed(parsed.header.theme)) || (parsed.header.series && themeNamed(parsed.header.series));
   if (named && named !== state.theme) {
     await loadTheme(named);
-    $('theme-select').value = named.id;
+    renderThemeMenu(named);
   }
   state.header = parsed.header;
   state.flags = parsed.flags;
@@ -1053,7 +1066,7 @@ async function loadFromHash() {
       const theme = THEMES.find(t => t.id === payload.theme);
       if (theme && theme !== state.theme) {
         await loadTheme(theme);
-        $('theme-select').value = theme.id;
+        renderThemeMenu(theme);
       }
       state.header = payload.header || {};
       state.flags = payload.flags || [];
@@ -1312,6 +1325,7 @@ function bindEvents() {
   $('theme-select').addEventListener('change', async e => {
     const theme = THEMES.find(t => t.id === e.target.value);
     await loadTheme(theme);
+    renderThemeMenu(theme); // drops an archived theme that was in use
     storageSet('theme', theme.id);
     state.slides = relayout(fitToTheme(state.slides));
     renderAll();
@@ -1431,11 +1445,11 @@ async function init() {
   $('dim-opacity').value = state.dimOpacity;
   $('dim-value').textContent = `${Math.round(state.dimOpacity * 100)}%`;
   $('verify-esv').checked = storageGet('verifyEsv', true);
-  $('theme-select').innerHTML = THEMES.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
   storedFonts = await readLocalFonts(); // the backup, used only for fonts that aren't installed
-  const theme = THEMES.find(t => t.id === storageGet('theme', '')) || THEMES[0];
+  // An archived theme isn't picked from the menu, so a stored one falls back to the first current theme
+  const theme = THEMES.find(t => t.id === storageGet('theme', '') && !t.archived) || THEMES.find(t => !t.archived);
   await loadTheme(theme);
-  $('theme-select').value = theme.id;
+  renderThemeMenu(theme);
   renderLocalBibles(await restoreLocalBibles());
   renderFontFiles();
   bindEvents();

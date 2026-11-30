@@ -30,7 +30,7 @@ Lines starting with `#` come first. Unknown keys are ignored, so new ones can be
 | `communicator` | Who's preaching. |
 | `translation` | The translation assumed when a scripture line doesn't name one. |
 | `passage` | The sermon's main passage, from the manuscript's title line, if it has one. |
-| `theme` | Optional. The slide theme to use, by name (`nopaw`, `Life of Jacob`). Without it, the tool keeps the theme it has selected. |
+| `theme` | Optional. The slide theme to use, by name (`nopaw`, `Christmas`, `Advent`, `Life of Jacob`). Without it, a `series` that names a theme picks it (archived themes included); otherwise the tool keeps the theme it has selected. |
 | `date` | Optional. Another name for `service`, for hand-written requests. |
 
 A `# flag:` line can appear anywhere in the header. It's something a person should check, in plain words: `# flag: Check 2 scripture references: Acts 26:1-8, Acts 26:19-20`.

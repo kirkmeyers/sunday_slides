@@ -8,6 +8,9 @@ import themeUrl from './Theme.bin?url';
 export default {
   id: 'life-of-jacob',
   name: 'Sunday - Life of Jacob',
+  // Out of the Theme menu; still used when a request's theme or series names it
+  archived: true,
+  aliases: ['Life of Jacob'],
   themeUrl,
   assets: {},
   // Gotham and Acros are licensed fonts, so they aren't bundled. The browser
