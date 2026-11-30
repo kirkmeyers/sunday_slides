@@ -154,8 +154,8 @@ A theme is a folder in `src/themes/`. It holds a copy of the ProPresenter theme 
 
 Currently included:
 - **Christmas:** the lower thirds for Advent (also called More Than a Story) and Christmas Eve 2026. A request can name it `# theme: christmas`, `advent`, `more than a story` or `christmas eve`. Crimson text over the series art, with the reference in the gold tab above the verse, a Crimson Semibold point, and a New Icon Serif nameplate (licensed, like Gotham). Crimson Text is bundled for Crimson. This series came as an approved deck rather than a theme, so its `Theme.bin` was made from the deck's three slides (see below), and its background art is bundled.
-- **Sunday - Life of Jacob** (archived): Gotham text with Acros references above the verse (justified), and a nameplate.
-- **Sunday Acts - Fall** (archived): Lato Light text, Oswald SemiBold references.
+- **202611 Sunday - Life of Jacob** (archived): Gotham text with Acros references above the verse (justified), and a nameplate.
+- **202610 Sunday Acts - Fall** (archived): Lato Light text, Oswald SemiBold references.
 
 - **NOPAW:** a DM Serif Text reference over centered Crimson verse text, plus a Neue Haas Grotesk point (licensed, like Gotham). Crimson Text stands in for Crimson Roman when it isn't installed.
 
@@ -163,7 +163,7 @@ Currently included:
 
 The Theme menu remembers the last theme used.
 
-**Archived themes.** A finished series' theme is marked `archived: true` in its `index.js`. It moves from the Theme menu's main list to **Archived themes ›** at the bottom, which switches the menu to the old themes (sorted by name), with **‹ Current themes** to go back. A request also loads it when its `# theme:` or `# series:` line names it (for example `# series: Life of Jacob` from the Planning Center plan), and so does a review link made with it. While an archived theme is in use, the menu opens on the archived list. A request picks its theme by `# theme:` first, then by `# series:`; when neither names a theme, the tool keeps the one selected.
+**Archived themes.** A finished series' theme is marked `archived: true` in its `index.js` and renamed year and month first, like the series folders (`202610 Sunday Acts - Fall`), so the archived list sorts by date. Keep its earlier name in `aliases` so requests that use it still work. It moves from the Theme menu's main list to **Archived themes ›** at the bottom, which switches the menu to the old themes (sorted by name), with **‹ Current themes** to go back. A request also loads it when its `# theme:` or `# series:` line names it (for example `# series: Life of Jacob` from the Planning Center plan), and so does a review link made with it. While an archived theme is in use, the menu opens on the archived list. A request picks its theme by `# theme:` first, then by `# series:`; when neither names a theme, the tool keeps the one selected.
 
 **A series that comes as a deck.** When a series is designed as an approved ProPresenter presentation instead of a theme, export it as a bundle, unzip it, and make a theme file from its `.pro`:
 

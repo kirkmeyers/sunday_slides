@@ -7,10 +7,10 @@ import themeUrl from './Theme.bin?url';
 
 export default {
   id: 'life-of-jacob',
-  name: 'Sunday - Life of Jacob',
+  name: '202611 Sunday - Life of Jacob', // year and month first, so archived themes sort by date
   // Out of the Theme menu; still used when a request's theme or series names it
   archived: true,
-  aliases: ['Life of Jacob'],
+  aliases: ['Life of Jacob', 'Sunday - Life of Jacob'], // earlier names still work in requests
   themeUrl,
   assets: {},
   // Gotham and Acros are licensed fonts, so they aren't bundled. The browser

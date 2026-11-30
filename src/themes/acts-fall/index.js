@@ -7,10 +7,10 @@ import contentBarUrl from './003_ActsFall_ContentBar.png?url';
 
 export default {
   id: 'acts-fall',
-  name: 'Sunday Acts - Fall',
+  name: '202610 Sunday Acts - Fall', // year and month first, so archived themes sort by date
   // Out of the Theme menu; still used when a request's theme or series names it
   archived: true,
-  aliases: ['Acts'],
+  aliases: ['Acts', 'Sunday Acts - Fall'], // earlier names still work in requests
   themeUrl,
   // Image fills in the theme, by file name -> bundled copy
   assets: {
