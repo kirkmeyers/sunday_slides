@@ -93,4 +93,5 @@ What the tool does with it:
 - **No nameplate**, and Communicator is left empty. Loading a sermon file afterward fills it again.
 - **Layout by cue.** A passage under a `Moment:` cue (Call to Worship, Pastoral Moment) is centered; one under a `Song:` cue is split, with the right half mirroring the left. Keep the `Moment: ` and `Song: ` prefixes exactly.
 - **Groups.** Each song or moment is one group in the ProPresenter file, named without the prefix (`Cornerstone`, `Call to Worship`). The cue stays in the slide notes.
+- **Whole chapters** are labeled without verse numbers: `Slide 1: Psalm 117` takes the whole psalm, and `Psalm 134:1-3` (all of it) shows as `Psalm 134`.
 - **File name** is `<YYYYMMDD> - Worship Scripture.probundle`.

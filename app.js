@@ -326,12 +326,24 @@ async function fillMissingText() {
   renderWarnings();
   for (const [k, { group, first }] of fetchable.entries()) {
     status.textContent = `Getting verse text for ${first.ref.label}… ${k + 1} of ${fetchable.length}`;
-    const { bookId, chapter, verse: start, endVerse, translation } = first.ref;
+    const { bookId, chapter, translation } = first.ref;
+    let { verse: start, endVerse } = first.ref;
     const chapterText = await fetchChapter(bookId, chapter, translation);
     state.fetching.delete(group);
     if (!chapterText) {
       renderWarnings();
       continue;
+    }
+    // Worship scripture: a whole chapter ("Psalm 23", or "Psalm 23:1-6") is
+    // labeled without verse numbers
+    let passage = first;
+    if (isWorshipDeck(state.header)) {
+      const last = Math.max(0, ...chapterText.map(c => c.verse));
+      if (start == null) [start, endVerse] = [1, last];
+      if (start === 1 && endVerse === last) {
+        const label = first.ref.label.replace(/:\d+(?:\s*[-–]\s*\d+)?$/, '');
+        passage = { ...first, reference: label, ref: { ...first.ref, label, endVerse: last } };
+      }
     }
     let verses = [];
     for (let n = start; n <= (endVerse ?? start); n++) {
@@ -345,7 +357,7 @@ async function fillMissingText() {
       continue;
     }
     const groupSlides = state.slides.filter(x => x.group === group);
-    const rebuilt = relayout(passageSlides(first, verses, translation, groupSlides.flatMap(x => x.cues), groupSlides.flatMap(x => x.endCues || [])))
+    const rebuilt = relayout(passageSlides(passage, verses, translation, groupSlides.flatMap(x => x.cues), groupSlides.flatMap(x => x.endCues || [])))
       .map(x => ({ ...x, fetched: true }));
     rebuilt[0].checks = first.checks.filter(c => !NO_VERSE_TEXT.test(typeof c === 'string' ? c : c.text));
     const at = state.slides.findIndex(x => x.group === group);
@@ -1019,7 +1031,10 @@ async function changeTranslation(code) {
       return;
     }
     for (const v of verses) {
-      v.text = chapter.find(c => c.verse === v.n)?.text || '';
+      // A range on one slide (Slide N: lines, every worship passage) is the whole range
+      const end = slide.ref.oneSlide ? slide.ref.endVerse ?? v.n : v.n;
+      const range = chapter.filter(c => c.verse >= v.n && c.verse <= end);
+      v.text = range.map(c => c.text).filter(Boolean).join(' ');
       if (!v.text) missing += 1;
     }
   }
