@@ -1201,7 +1201,10 @@ async function loadFromHash() {
       state.header = payload.header || {};
       state.flags = payload.flags || [];
       state.loadWarnings = [];
-      state.slides = fitToTheme(payload.slides || [], { addNameplate: false }); // a shared draft stays as it was sent
+      // A shared draft keeps every slide edited by hand as it was sent; the
+      // rest are laid out again, so a link made before a layout change
+      // (a long Moment passage carrying on to more slides) shows it now
+      state.slides = relayout(fitToTheme(payload.slides || [], { addNameplate: false }));
       state.active = 0;
       $('communicator').value = payload.communicator || '';
       $('review-banner').hidden = false;
