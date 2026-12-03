@@ -13,6 +13,10 @@ export default {
     mirror: { 'Bible Text Right 1': 'text', 'Bible Text Right 2': 'text2', 'Reference Right': 'reference' },
     // Taller boxes are the last step before the operator builds it
     maxHeight: 1676,
+    // The dividers run from two lines below the top of the text to two above
+    // its end; the template's are set for its 16-line sample
+    dividers: { 'Pipe Left': 'Bible Text Left 1', 'Pipe Right': 'Bible Text Right 1' },
+    dividerLines: 16,
     widenReference: true,
   },
   // A passage under a Moment cue (Call to Worship, Pastoral Moment): centered

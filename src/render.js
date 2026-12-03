@@ -5,7 +5,7 @@
  */
 
 import { wrapLines, linePitch, baselineOffset, textArea, applyCase } from './layout.js';
-import { slideBoxes, boxText } from './worship-layout.js';
+import { slideBoxes, boxText, dividerBounds } from './worship-layout.js';
 import { nameplateFit } from './nameplate.js';
 
 const measureCanvas = document.createElement('canvas');
@@ -147,13 +147,14 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
   const fit = nameplateFit(slide, layout, measure);
   // Text boxes: main text, reference, and (Worship Scripture) second column and mirrors
   const boxes = new Map(slideBoxes(slide, layout, measure).map(b => [b.element, b]));
+  const dividers = dividerBounds(slide, layout, measure, fontMetrics);
   // ProPresenter lists a slide's elements front to back (Sunday Generic:
   // reference text, white tab, verse text, dark bar), so draw them in reverse
   for (const el of [...layout.slide.elements].reverse()) {
     if (el.color && el !== layout.text && el !== layout.reference) {
       ctx.globalAlpha = el.opacity * el.color[3];
       ctx.fillStyle = rgba(el.color.slice(0, 3), 1);
-      const b = el === fit.shape ? fit.shapeBounds : el.bounds;
+      const b = el === fit.shape ? fit.shapeBounds : dividers.get(el) || el.bounds;
       ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.globalAlpha = 1;
     } else if (boxes.has(el)) {

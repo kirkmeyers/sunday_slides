@@ -188,6 +188,11 @@ function withExtras(layout, spec, pick) {
     return [el, field];
   }));
   if (spec.maxHeight) layout.maxHeight = spec.maxHeight;
+  // A divider that follows the text: { 'Pipe Left': 'Bible Text Left 1' } and the template's line count
+  if (spec.dividers) {
+    layout.dividers = new Map(Object.entries(spec.dividers).map(([name, column]) => [pick(name), pick(column)]));
+    layout.dividerLines = spec.dividerLines;
+  }
   if (spec.widenReference) layout.widenReference = true;
   // Template text boxes the slide doesn't use, exported empty (not the template's sample)
   if (spec.clear) layout.clear = new Set(spec.clear.map(pick).filter(Boolean));

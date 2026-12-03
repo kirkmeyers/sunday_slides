@@ -53,7 +53,7 @@ import { readFileSync } from 'node:fs';
 import { parseTheme, resolveLayouts } from '../src/theme.js';
 import { layoutSlides } from '../src/slides.js';
 import { buildPresentation } from '../src/propresenter.js';
-import { slideBoxes } from '../src/worship-layout.js';
+import { slideBoxes, dividerBounds as divider } from '../src/worship-layout.js';
 import { wrapLines, textArea } from '../src/layout.js';
 import worshipLayouts from '../src/themes/worship-scripture/layouts.js';
 
@@ -164,4 +164,28 @@ test('the right half stays linked to the left half in ProPresenter', () => {
   const links = [...pro.matchAll(/([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})[\s\S]{1,4}(Bible Text Left|Bible Text Center Left|Reference)J/g)];
   assert.equal(links.length, 6, 'three links on each of two slides');
   for (const [, uuid] of links) assert.ok(all.filter(u => u === uuid).length >= 2, `link to ${uuid} has a target`);
+});
+
+test('the divider runs two lines in from the top and the end of the text', () => {
+  const L = layouts();
+  const { dividerBounds } = { dividerBounds: divider };
+  const pitch = (0.891 + 0.216 + 0.042) * L.song2.text.style.size * L.song2.text.style.lineMultiple;
+  const at = n => {
+    const words = Array.from({ length: 400 }, (_, i) => `w${i}`).join(' ');
+    // Cut the text to exactly n lines in each column
+    const el = L.song2.text;
+    const lines = wrapLines(words, textArea(el).w, measure, el.style).slice(0, n).map(l => l.tokens.map(t => t.word).join(' ')).join(' ');
+    return dividerBounds({ kind: 'scripture', layout: 'song2', text: lines, text2: lines }, L.song2, measure, metricsFor);
+  };
+  const [pipeLeft, pipeRight] = [...L.song2.dividers.keys()];
+  // 16 lines: the template's own divider
+  const sixteen = at(16).get(pipeLeft);
+  assert.ok(Math.abs(sixteen.y - pipeLeft.bounds.y) < 0.01);
+  assert.ok(Math.abs(sixteen.h - pipeLeft.bounds.h) < 0.01);
+  // Each line more or less moves the bottom by one line; the top stays
+  const twelve = at(12).get(pipeLeft);
+  assert.ok(Math.abs(twelve.y - pipeLeft.bounds.y) < 0.01);
+  assert.ok(Math.abs(sixteen.h - twelve.h - 4 * pitch) < 0.01);
+  // The right half's divider matches the left's
+  assert.ok(Math.abs(at(12).get(pipeRight).h - twelve.h) < 0.01);
 });

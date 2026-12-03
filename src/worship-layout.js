@@ -14,7 +14,7 @@
  */
 
 import { isPoeticBook, poeticLines } from './bible.js';
-import { wrapLines, textArea, applyCase, maxLinesFor, slideTextElement, TEXT_INSET } from './layout.js';
+import { wrapLines, textArea, applyCase, maxLinesFor, slideTextElement, linePitch, TEXT_INSET } from './layout.js';
 
 /** Resolved layouts that belong to the Worship Scripture theme. */
 export const isWorshipLayouts = layouts => !!layouts?.song2 && !!layouts?.moment;
@@ -144,6 +144,31 @@ export function slideBoxes(slide, layout, measure) {
     else if (mirrors.has(element)) field = mirrors.get(element);
     if (!field) continue;
     out.push({ element, el: shape(field, element), field, mirror: mirrors.has(element) });
+  }
+  return out;
+}
+
+/**
+ * The divider between two columns runs from two lines below the top of the
+ * text to two lines above its last line, as operators set it by hand. The
+ * template's divider fits its 16-line sample (Isaiah 53:1-6), so its gaps above
+ * and below are kept and its length follows the longer column's line count.
+ * Returns Map(divider element -> bounds).
+ */
+export function dividerBounds(slide, layout, measure, metricsFor) {
+  const out = new Map();
+  if (!layout?.dividers || !measure || !metricsFor) return out;
+  const boxes = slideBoxes(slide, layout, measure).filter(b => !b.mirror && (b.field === 'text' || b.field === 'text2'));
+  if (!boxes.length) return out;
+  const lines = Math.max(...boxes.map(({ el, field }) => wrapLines(applyCase(boxText(slide, field), el.style), textArea(el).w, measure, el.style).length));
+  const style = layout.text.style;
+  const pitch = linePitch(style, metricsFor(style));
+  for (const [divider, column] of layout.dividers) {
+    const top = column.bounds.y;
+    const gapAbove = divider.bounds.y - top;
+    const gapBelow = top + layout.dividerLines * pitch - (divider.bounds.y + divider.bounds.h);
+    const h = Math.max(pitch, top + lines * pitch - gapBelow - divider.bounds.y);
+    out.set(divider, { ...divider.bounds, y: top + gapAbove, h });
   }
   return out;
 }

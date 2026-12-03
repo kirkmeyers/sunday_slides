@@ -1127,6 +1127,7 @@ async function exportProPresenter() {
       assets: state.theme.assets,
       dimOpacity: state.dimOpacity,
       measure,
+      metrics: fontMetrics, // line spacing, for Worship Scripture's dividers
     });
     downloadBlob(blob, `${name}.probundle`);
     showToast(`Saved ${name}.probundle (${state.slides.length} slides).`);
