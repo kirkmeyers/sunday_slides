@@ -162,13 +162,16 @@ function buildElement(element, newRtf, length = 0, bounds = null) {
   return encode(se);
 }
 
-/** Give every UUID inside a copied template fresh values, consistently. */
-function freshUuids(bytes) {
+/**
+ * Give every UUID inside a copied template fresh values, consistently. Pass
+ * one map for a whole slide: a box linked to another (Worship Scripture's
+ * right half follows the left) names that box by UUID, so both must change alike.
+ */
+function freshUuids(bytes, map = new Map()) {
   // Read bytes 1:1 as Latin-1 so binary fields survive; UUID strings are
   // fixed-length ASCII, so swapping them keeps every length prefix valid.
   let s = '';
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const map = new Map();
   const replaced = s.replace(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/g, u => {
     if (!map.has(u)) map.set(u, generateUUID());
     return map.get(u);
@@ -184,6 +187,7 @@ function buildBaseSlide(slide, layouts, size, dimOpacity, measure) {
   if (layout) {
     const fit = nameplateFit(slide, layout, measure);
     const boxes = new Map(slideBoxes(slide, layout, measure).map(b => [b.element, b]));
+    const uuids = new Map(); // shared across the slide's boxes, so links between them hold
     for (const element of layout.slide.elements) {
       let rtf = null;
       let text = null;
@@ -206,7 +210,7 @@ function buildBaseSlide(slide, layouts, size, dimOpacity, measure) {
       // or wider worship box, or a widened nameplate can move a box from the template's
       const bounds = box ? box.el.bounds
         : element === fit.shape ? fit.shapeBounds : element.moved ? element.bounds : null;
-      fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds)) });
+      fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds), uuids) });
     }
   }
   fields.push(messageField(6, [doubleField(1, size.w), doubleField(2, size.h)]));

@@ -139,3 +139,18 @@ test('export fills both halves, names groups after the song, and clears unused b
   assert.ok(pro.includes('Cornerstone') && pro.includes('Call to Worship'));
   assert.ok(!pro.includes('Verse text') && !/Reference}/.test(pro), 'no template sample text');
 });
+
+test('the right half stays linked to the left half in ProPresenter', () => {
+  const L = layouts();
+  const s = { ...fit('song', 22), id: 's' };
+  const pro = new TextDecoder('latin1').decode(buildPresentation('t', [s, { ...s, id: 't' }], L, { w: 3840, h: 2160 }, { measure }));
+  const UUID = /[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/g;
+  const all = pro.match(UUID);
+  // The template's own UUIDs are all replaced
+  for (const old of ['81893892-0B68-41B4-8075-C299945055AC', '9A299E41-3136-4CE6-BB1E-FD926D5A0AA5', '8A5A4172-E9D0-4174-8C83-D897C5332FBE']) assert.ok(!pro.includes(old));
+  // Each right box's link (the left box's UUID, then its name) names a UUID
+  // that's also in the slide as the left box's own, not a stray one
+  const links = [...pro.matchAll(/([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12})[\s\S]{1,4}(Bible Text Left|Bible Text Center Left|Reference)J/g)];
+  assert.equal(links.length, 6, 'three links on each of two slides');
+  for (const [, uuid] of links) assert.ok(all.filter(u => u === uuid).length >= 2, `link to ${uuid} has a target`);
+});
