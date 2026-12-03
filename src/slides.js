@@ -22,6 +22,7 @@
  */
 
 import { staffTitle } from './team.js';
+import { isWorshipDeck, worshipSection } from './worship.js';
 import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
 import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
 
@@ -128,6 +129,8 @@ export function passageSlides(first, verses, translation, cues, endCues = []) {
     ...(i === last && endCues.length ? { endCues: [...endCues] } : {}),
     checks: i === 0 ? first.checks.filter(c => !(typeof c === 'object' && c.esv)) : [],
     needsText: !v.text,
+    ...(first.section ? { section: first.section } : {}),
+    ...(first.format ? { format: first.format } : {}),
   }));
 }
 
@@ -137,12 +140,16 @@ export function passageSlides(first, verses, translation, cues, endCues = []) {
  */
 export function buildSlides(parsed) {
   const translation = parsed.header.translation || 'ESV';
+  const worship = isWorshipDeck(parsed.header);
   const slides = [];
   let pendingCues = [];
+  // A worship deck's song or moment: every passage under its cue belongs to it
+  let section = null;
 
   const add = slide => {
     slide.cues.push(...pendingCues);
     pendingCues = [];
+    if (section) slide.section = section;
     slides.push(slide);
   };
 
@@ -150,6 +157,8 @@ export function buildSlides(parsed) {
     const group = `e${index}`;
     if (entry.type === 'cue') {
       pendingCues.push(entry.value);
+      const found = worship && worshipSection(entry.value);
+      if (found) section = { id: `w${index}`, ...found };
       return;
     }
     if (entry.type === 'point' || entry.type === 'text') {

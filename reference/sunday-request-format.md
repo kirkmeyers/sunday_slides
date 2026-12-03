@@ -55,3 +55,42 @@ Notes for the tool:
 - **Long passages** come as one entry (Acts 26:1-8 is eight verses). Splitting them across slides is the tool's decision.
 - **Blank lines** don't mean anything; skip them.
 - **Order** matters: entries, including cues, are in sermon order.
+
+## Worship scripture file
+
+The listener also writes a second file each Sunday for the scripture read or shown during worship, next to the sermon file:
+
+```
+/Volumes/Video_Team/_Service Prep/Sunday/<YYYYMMDD>_DAL/Sermon content/<YYYYMMDD>_DAL_worship_requests.txt
+```
+
+It uses the same format, with these differences:
+
+- The header has no `communicator` or `passage`. The `title` starts with `Worship scripture – `, which is how the tool knows it's a worship deck.
+- `theme` is `Worship Scripture`.
+- Each song or moment in the plan is a cue, `Cue: Song: <name>` or `Cue: Moment: <name>`, and the passages under it follow.
+- Each passage is a `Slide N:` line with a reference and no verse text; the tool fetches the text.
+
+```
+# format: sunday-requests 1
+# service: 2026-11-29
+# theme: Worship Scripture
+# title: Worship scripture – Tyler Moffett - Luke 1
+# series: Stand Alone
+# translation: ESV
+
+Cue: Moment: Call to Worship
+Slide 1: Psalm 77:11-15
+Cue: Song: Cornerstone
+Slide 2: Philippians 3:7-11
+Cue: Song: O Come All Ye Faithful (His Name Shall Be)
+Slide 3: Isaiah 9:6-7
+Slide 4: Philippians 2:9-11
+```
+
+What the tool does with it:
+
+- **No nameplate**, and Communicator is left empty. Loading a sermon file afterward fills it again.
+- **Layout by cue.** A passage under a `Moment:` cue (Call to Worship, Pastoral Moment) is centered; one under a `Song:` cue is split, with the right half mirroring the left. Keep the `Moment: ` and `Song: ` prefixes exactly.
+- **Groups.** Each song or moment is one group in the ProPresenter file, named without the prefix (`Cornerstone`, `Call to Worship`). The cue stays in the slide notes.
+- **File name** is `<YYYYMMDD> - Worship Scripture.probundle`.

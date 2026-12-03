@@ -247,8 +247,10 @@ export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.
   const groups = [];
   for (const item of items) {
     const last = groups[groups.length - 1];
-    if (last && last.key === item.slide.group) last.cues.push(item.cueUuid);
-    else groups.push({ key: item.slide.group, uuid: generateUUID(), name: groupName(item.slide), kind: item.slide.kind, cues: [item.cueUuid] });
+    // A worship deck groups by song or moment, named after it ("Cornerstone")
+    const key = item.slide.section ? `section:${item.slide.section.id}` : item.slide.group;
+    if (last && last.key === key) last.cues.push(item.cueUuid);
+    else groups.push({ key, uuid: generateUUID(), name: item.slide.section?.name || groupName(item.slide), kind: item.slide.kind, cues: [item.cueUuid] });
   }
 
   const p = [];

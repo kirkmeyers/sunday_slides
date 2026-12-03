@@ -11,6 +11,7 @@ import { createTextBox, bindEditable, textToHtml, selectionOffsets, setSelection
 import { exportBundle, slideLabel } from './src/propresenter.js';
 import { staffTitle } from './src/team.js';
 import { nameplateFit, OPERATOR_BUILD } from './src/nameplate.js';
+import { isWorshipDeck } from './src/worship.js';
 import {
   compressDeckPayload, decompressDeckPayload, decompressOutlinePayload, encodeOutlineLink,
 } from './src/links.js';
@@ -226,7 +227,8 @@ function fitToTheme(slides, { addNameplate = true } = {}) {
   const fitted = slides.map(s => (s.layout && !state.layouts[s.layout] ? { ...s, layout: layoutKey(s.kind) } : s.kind === 'nameplate' ? { ...s, layout: layoutKey('nameplate') } : s));
   const hasNameplate = fitted.some(s => s.kind === 'nameplate');
   const communicator = $('communicator').value.trim() || state.header.communicator;
-  if (addNameplate && state.layouts.nameplate && !hasNameplate && communicator) fitted.unshift(nameplateSlide({ ...state.header, communicator }));
+  // A worship deck has no communicator, so no nameplate
+  if (addNameplate && !isWorshipDeck(state.header) && state.layouts.nameplate && !hasNameplate && communicator) fitted.unshift(nameplateSlide({ ...state.header, communicator }));
   return fitted;
 }
 
@@ -252,9 +254,12 @@ async function loadRequestText(text, sourceLabel, { keepTheme = false } = {}) {
   state.header = parsed.header;
   state.flags = parsed.flags;
   state.loadWarnings = parsed.warnings;
+  // A worship deck has no communicator; don't keep the last sermon's
+  if (isWorshipDeck(parsed.header)) $('communicator').value = '';
+  else if (parsed.header.communicator) $('communicator').value = parsed.header.communicator;
   state.slides = relayout(fitToTheme(buildSlides(parsed)));
   state.active = 0;
-  if (parsed.header.communicator) $('communicator').value = parsed.header.communicator;
+  state.fetching = new Set(fetchablePassages().map(p => p.group));
   $('review-banner').hidden = true;
   setView('grid');
   renderAll();
@@ -293,7 +298,8 @@ async function buildFromPaste() {
  * the tool fetches the passage itself: from Bolls or a translation file loaded
  * in Settings, in the request's translation, one slide per verse.
  */
-async function fillMissingText() {
+/** Passages with no verse text that can be fetched: [{ group, first }]. */
+function fetchablePassages() {
   const passages = [];
   for (let i = 0; i < state.slides.length; i++) {
     const s = state.slides[i];
@@ -302,15 +308,26 @@ async function fillMissingText() {
     const group = state.slides.filter(x => x.group === s.group);
     if (group.every(x => x.needsText && !x.edited)) passages.push({ group: s.group, first: group[0] });
   }
-  const fetchable = passages.filter(p => canFetchTranslation(p.first.ref.translation) && (p.first.ref.endChapter ?? p.first.ref.chapter) === p.first.ref.chapter);
+  return passages.filter(p => canFetchTranslation(p.first.ref.translation) && (p.first.ref.endChapter ?? p.first.ref.chapter) === p.first.ref.chapter);
+}
+
+async function fillMissingText() {
+  const fetchable = fetchablePassages();
   if (!fetchable.length) return;
   const status = $('verify-status');
   let filled = 0;
+  // Passages on their way: their "no verse text" notes wait, and come back only if the fetch fails
+  state.fetching = new Set(fetchable.map(p => p.group));
+  renderWarnings();
   for (const [k, { group, first }] of fetchable.entries()) {
     status.textContent = `Getting verse text for ${first.ref.label}… ${k + 1} of ${fetchable.length}`;
     const { bookId, chapter, verse: start, endVerse, translation } = first.ref;
     const chapterText = await fetchChapter(bookId, chapter, translation);
-    if (!chapterText) continue;
+    state.fetching.delete(group);
+    if (!chapterText) {
+      renderWarnings();
+      continue;
+    }
     let verses = [];
     for (let n = start; n <= (endVerse ?? start); n++) {
       const text = chapterText.find(c => c.verse === n)?.text || '';
@@ -318,16 +335,21 @@ async function fillMissingText() {
     }
     // One slide for the whole range when the request listed it as one slide
     if (first.ref.oneSlide) verses = [{ n: start, text: verses.map(v => v.text).filter(Boolean).join(' '), manuscript: '' }];
-    if (!verses.some(v => v.text)) continue;
+    if (!verses.some(v => v.text)) {
+      renderWarnings();
+      continue;
+    }
     const groupSlides = state.slides.filter(x => x.group === group);
     const rebuilt = relayout(passageSlides(first, verses, translation, groupSlides.flatMap(x => x.cues), groupSlides.flatMap(x => x.endCues || [])))
       .map(x => ({ ...x, fetched: true }));
-    rebuilt[0].checks = first.checks.filter(c => !/^No verse text in the request file/.test(typeof c === 'string' ? c : c.text));
+    rebuilt[0].checks = first.checks.filter(c => !NO_VERSE_TEXT.test(typeof c === 'string' ? c : c.text));
     const at = state.slides.findIndex(x => x.group === group);
     const count = state.slides.filter(x => x.group === group).length;
     state.slides.splice(at, count, ...rebuilt);
     filled += 1;
+    renderAll();
   }
+  state.fetching = null;
   status.textContent = filled
     ? `Got the verse text for ${filled} passage${filled === 1 ? '' : 's'} the request didn’t include.`
     : 'Couldn’t reach Bolls for the verse text. Check the connection, then switch the translation on each passage to try again.';
@@ -408,9 +430,13 @@ async function verifyScripture() {
 }
 
 // ---------- Warnings ----------
+const NO_VERSE_TEXT = /^No verse text in the request file/;
+
 function slideIssues(slide) {
-  const issues = slide.checks.map(c => (typeof c === 'string' ? { text: c } : c));
-  if (slide.needsText) issues.push({ danger: true, text: 'Verse text needed.' });
+  // Verse text being fetched right now isn't missing yet
+  const fetching = state.fetching?.has(slide.group);
+  const issues = slide.checks.map(c => (typeof c === 'string' ? { text: c } : c)).filter(c => !(fetching && NO_VERSE_TEXT.test(c.text)));
+  if (slide.needsText && !fetching) issues.push({ danger: true, text: 'Verse text needed.' });
   if (slide.overflow) issues.push({ danger: true, text: 'Text is too tall for the box; split or shorten it.' });
   if (slide.kind === 'nameplate' && slide.layout && nameplateFit(slide, state.layouts[slide.layout], measure).tooWide) issues.push({ danger: true, text: OPERATOR_BUILD });
   return issues;
@@ -955,6 +981,8 @@ async function changeTranslation(code) {
 
 // ---------- File names ----------
 function fileBase() {
+  // A worship deck's files can't overwrite the sermon's
+  if (isWorshipDeck(state.header)) return `${serviceDateCode(state.header.service)} - Worship Scripture`;
   const last = extractCommunicatorLastName($('communicator').value);
   return `${serviceDateCode(state.header.service)} - Sunday${last ? ` - ${last}` : ''}`;
 }
