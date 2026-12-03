@@ -24,6 +24,7 @@
 import { staffTitle } from './team.js';
 import { isWorshipDeck, worshipSection } from './worship.js';
 import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
+import { isWorshipLayouts, fitWorship, textFormat, formatText } from './worship-layout.js';
 import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
 
 let nextId = 1;
@@ -260,9 +261,19 @@ export function pointByLines(slide, source, layouts, measure) {
  */
 export function layoutSlides(slides, layouts, measure, metricsFor) {
   const out = [];
-  for (const slide of slides) {
+  const worship = isWorshipLayouts(layouts);
+  for (let slide of slides) {
+    // A second column only exists in the Worship Scripture theme: elsewhere it joins the first
+    if (slide.text2 != null && !layouts[slide.layout]?.text2) {
+      slide = { ...slide, text: slide.edited ? [slide.text, slide.text2].filter(Boolean).join(' ') : slide.text, text2: undefined, boxHeight: undefined };
+    }
+    if (slide.boxHeight && !layouts[slide.layout]?.maxHeight) slide = { ...slide, boxHeight: undefined };
     if (slide.edited || !slide.layout || slide.kind === 'blank' || slide.kind === 'nameplate') {
       out.push(slide);
+      continue;
+    }
+    if (worship && slide.kind === 'scripture') {
+      out.push(fitWorship(slide, layouts, measure, metricsFor));
       continue;
     }
     const el = layouts[slide.layout].text;
@@ -281,8 +292,9 @@ export function layoutSlides(slides, layouts, measure, metricsFor) {
       continue;
     }
 
-    const poetic = slide.kind === 'scripture' && slide.ref && isPoeticBook(slide.ref.bookId);
-    let text = poetic ? poeticLines(source) : source;
+    // Poetry or prose: the book's own form, unless the operator picked one
+    const poetic = slide.kind === 'scripture' && slide.ref && textFormat(slide, layouts) === 'poetry';
+    let text = poetic ? poeticLines(source) : slide.format === 'prose' ? formatText(source, 'prose') : source;
     const maxLines = maxLinesFor(el, metricsFor(style));
     const chunks = poetic ? [text] : splitToFit(text, width, maxLines, measure, style);
     chunks.forEach((chunk, i) => {
@@ -319,7 +331,8 @@ const runWidthCache = new Map();
  * it; slides edited by hand follow their run. Changes slides in place.
  */
 export function fitRunWidths(slides, layouts, measure, metricsFor) {
-  const inRun = s => s.kind === 'scripture' && !s.textSize && s.layout && layouts[s.layout]?.text.style.align === 'justify';
+  // Worship Scripture sets its own boxes (columns, taller boxes), so it's left out
+  const inRun = s => s.kind === 'scripture' && !s.textSize && s.layout && !isWorshipLayouts(layouts) && layouts[s.layout]?.text.style.align === 'justify';
   let i = 0;
   while (i < slides.length) {
     if (!inRun(slides[i])) {
@@ -382,7 +395,7 @@ const MIN_TEXT_SCALE = 0.6;
  * it isn't too tall; slide.textSize records it when smaller than the theme's.
  */
 function shrinkToFit(slide, el, measure, metricsFor) {
-  const source = slide.source || slide.text;
+  const source = slide.format ? formatText(slide.source || slide.text, slide.format) : slide.source || slide.text;
   const base = el.style.size;
   const width = textArea(el).w;
   for (let size = base; size >= Math.round(base * MIN_TEXT_SCALE); size -= 1) {

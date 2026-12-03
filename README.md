@@ -9,7 +9,7 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 ## Features
 
 - **Four ways to load requests:** the Load requests button, dragging the `.txt` onto the page, pasting the text into the Paste text box (⌘Enter builds), or a `#outline=` link (the listener's "Open in Sunday Slides" button on Start Here).
-- **Scripture the Sunday way:** one verse per slide, no verse numbers in the text, and the passage's full reference (for example, "Acts 27:21-25") on each slide. A verse too tall for the text box is split between sentences. Poetry (Psalms, Proverbs, Job, Song of Solomon, Lamentations) is set in its printed lines.
+- **Scripture the Sunday way:** one verse per slide, no verse numbers in the text, and the passage's full reference (for example, "Acts 27:21-25") on each slide. A verse too tall for the text box is split between sentences. Poetry (Psalms, Proverbs, Job, Song of Solomon, Lamentations) is set in its printed lines; the editor's **Form** menu switches a passage between poetry and prose.
 - **Slide-by-slide lists:** a request can list slides directly, as for a Night of Prayer and Worship: `Slide 3: Colossians 1:16 (NASB 1995)`. Each line is one slide holding that whole range, in the translation in its parentheses. A range too long for the box shrinks to fit, by up to 40%, rather than splitting. A `# theme: nopaw` header picks the theme, and `# date:` sets the service date. Paste the list into Paste text.
 - **References without verse text:** some communicators' manuscripts give only references (Dave Bruskas's sermon notes). A `Scripture:` entry with no `>` lines gets its passage from Bolls, or from a translation file loaded in Settings, one slide per verse, in the request's translation. The panel notes it once so the operator can check the verse ranges. References are read as manuscripts write them, including "I Thessalonians" and a trailing period ("Romans 14:17.").
 - **Checked against the ESV:** on load, each verse is compared with the ESV from the Bolls Bible API.
@@ -76,6 +76,8 @@ Quote: “You have, like no other person…” – Charles Swindoll
 Text: There was a time in my life when…
 Cue: Show Truman Show poster
 ```
+
+The listener also writes a worship scripture file each Sunday (`<YYYYMMDD>_DAL_worship_requests.txt`): its title starts "Worship scripture", each song or moment is a cue (`Cue: Song: Cornerstone`, `Cue: Moment: Call to Worship`), and each passage under it is a `Slide N:` line. It loads in the Worship Scripture theme with no nameplate, and exports as `<YYYYMMDD> - Worship Scripture.probundle` with a group per song or moment. See the format doc for the details.
 
 The tool treats that format as the contract. If the tool needs something more, it should come from a new header key or entry type from the listener.
 
@@ -161,6 +163,8 @@ Currently included:
 
 - **Sunday Generic:** Archivo text, with point templates by line count.
 
+- **Worship Scripture:** Times New Roman, white on transparent, from the approved deck (`WM Generic/Worship Scripture.probundle`). A worship scripture file always loads in it, and a sermon file never does. A passage under a Song cue is split: the left half carries it and the right half mirrors the left, edits included. It's set in one column when it fits, then in two columns with the divider and one reference across both (broken at the sentence end that keeps the columns closest to even), then in two columns with boxes grown to 1676px tall; past that it's flagged for the operator. A passage under a Moment cue (Call to Worship, Pastoral Moment) is centered, in a box that grows down to y 2007 before it's flagged. Each passage is one justified block; add line breaks by hand in the editor, or set **Form** to Poetry. A reference too wide for its box widens about its center, as Lamentations 3:21-26 was by hand. Its `Theme.bin` holds three of the deck's slides with their sample verses blanked (`pro-to-theme.js --scrub`, see below). Times New Roman comes with macOS and isn't bundled.
+
 The Theme menu remembers the last theme used.
 
 **Archived themes.** A finished series' theme is marked `archived: true` in its `index.js` and renamed year and month first, like the series folders (`202610 Sunday Acts - Fall`), so the archived list sorts by date. Keep its earlier name in `aliases` so requests that use it still work. It moves from the Theme menu's main list to **Archived themes ›** at the bottom, which switches the menu to the old themes (sorted by name), with **‹ Current themes** to go back. A request also loads it when its `# theme:` or `# series:` line names it (for example `# series: Life of Jacob` from the Planning Center plan), and so does a review link made with it. While an archived theme is in use, the menu opens on the archived list. A request picks its theme by `# theme:` first, then by `# series:`; when neither names a theme, the tool keeps the one selected.
@@ -171,11 +175,12 @@ The Theme menu remembers the last theme used.
 node scripts/pro-to-theme.js "Christmas Eve 26 L3 - APPROVED.pro" src/themes/christmas/Theme.bin
 ```
 
-Each slide becomes a template named after its slide label, and the slide's images (copied from the bundle) go in the theme folder's `assets`. When the deck's text boxes aren't named, a layout can pick them by their order among the slide's text boxes (`text: 1, reference: 0`).
+Each slide becomes a template named after its slide label, and the slide's images (copied from the bundle) go in the theme folder's `assets`. Name slides after the output file to keep only those, and add `--scrub` to replace the deck's sample text with placeholders so licensed scripture doesn't land in the repo (Worship Scripture is built this way). When the deck's text boxes aren't named, a layout can pick them by their order among the slide's text boxes (`text: 1, reference: 0`).
 
 **Theme config extras.**
 - `textBounds` on a layout moves or resizes its text box from the template's (any of `x`, `y`, `w`, `h`); the preview, line fitting and export all use it. Christmas uses it for a point box tall enough for four lines.
 - `moveY` on a layout moves the whole slide (art and text) down by that many pixels, and `textMoveY` moves its text boxes by a different amount; the preview and export both use them. Christmas's nameplate sits 86px lower than the deck, as set in ProPresenter, with its text centered in the panel.
+- `text2`, `mirror`, `maxHeight`, `widenReference` and `clear` (Worship Scripture): a second column; boxes that repeat another box's text (`{ 'Bible Text Right': 'text' }`); the tallest the text boxes may grow; a reference that widens to fit; and template text boxes exported empty.
 - `metrics` on a font gives its line metrics in ems (`ascent`, `descent`, `lineGap`, from the font's hhea table). ProPresenter counts a font's line gap in every line, but the browser can't see it, so a font with one (Crimson: a quarter of its size) needs this for line spacing to match. With it, Christmas scripture lines sit 135px apart and hold three lines a slide, as in ProPresenter; NOPAW's Crimson verse text is spaced the same way.
 
 **Nameplate.** When the theme has a nameplate slide, the deck starts with one: the communicator's name (the request file's `# communicator:` line, or the Communicator field), with their staff title beneath, from their page on watermark.org (for example [watermark.org/people/wes-butler](https://www.watermark.org/people/wes-butler)). The titles of everyone on [watermark.org/team](https://www.watermark.org/team) are kept in `src/team-titles.js`, since the app can't read watermark.org itself. Someone not listed gets a blank title to type in. Edit it on the slide like any other. To refresh the titles, run `node scripts/team-titles.js`; to add someone new, give their name: `node scripts/team-titles.js "Wes Butler"` (it tries /people/first-last, then last-first). Commit `src/team-titles.js` afterward. The name and title boxes are widened to nearly the full screen so a long title stays on one line. On a nameplate with a plain box behind the text (Sunday Generic, Life of Jacob), the box grows or shrinks around the longest line, with the same padding the template has around its sample text. A nameplate with fixed art (Christmas) can't stretch: when the name or title is wider than the art's text area, the slide is flagged in Check before Sunday and its ProPresenter notes say OPERATOR BUILD, so the operator builds that nameplate by hand. With a theme that has no nameplate, it falls back to the Point layout.
@@ -197,6 +202,8 @@ src/local-bibles.js             translation files kept in the browser (NIV 84, P
 src/local-fonts.js              licensed theme font files kept in the browser
 src/slides.js                   entries -> slides, automatic line breaks and splits
 src/layout.js                   text wrapping, balancing, fitting
+src/worship.js                  worship scripture files: Song and Moment cues
+src/worship-layout.js           Worship Scripture: columns, mirrored half, taller boxes, poetry/prose
 src/render.js                   canvas drawing for the preview and PNGs
 src/theme.js                    ProPresenter theme reader
 src/propresenter.js             live-text .pro / .probundle export
@@ -204,6 +211,7 @@ src/protobuf.js                 small schema-less protobuf reader/writer
 src/links.js                    #outline= and #review= links
 src/themes/acts-fall/           theme file, content bar, layout config
 src/themes/life-of-jacob/       theme file, layout config (nameplate, licensed fonts)
+src/themes/worship-scripture/   theme file (three deck slides, sample text blanked), layouts
 src/fonts/                      Lato and Oswald (SIL Open Font License)
 scripts/niv84.js                NIV 84 PDF -> JSON (macOS; uses scripts/pdf-runs.swift)
 scripts/rvbible.js              ProPresenter .rvbible files -> JSON, one per translation

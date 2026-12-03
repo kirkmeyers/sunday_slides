@@ -169,9 +169,29 @@ export function resolveLayouts(themeConfig, parsed) {
       layouts[key] = finishLayout(key, spec, slide, after(text), after(reference));
       continue;
     }
-    layouts[key] = finishLayout(key, spec, slide, text, reference);
+    layouts[key] = withExtras(finishLayout(key, spec, slide, text, reference), spec, pick);
   }
   return layouts;
+}
+
+/**
+ * Worship Scripture extras: a second column (text2), boxes that repeat another
+ * box's text (mirror: { 'Bible Text Right': 'text' }), the tallest a text box
+ * may grow (maxHeight), a reference that widens to fit (widenReference), and
+ * text boxes left empty (clear).
+ */
+function withExtras(layout, spec, pick) {
+  if (spec.text2) layout.text2 = pick(spec.text2);
+  if (spec.mirror) layout.mirror = new Map(Object.entries(spec.mirror).map(([name, field]) => {
+    const el = pick(name);
+    if (!el) throw new Error(`Theme layout "${layout.key}" has no element named "${name}"`);
+    return [el, field];
+  }));
+  if (spec.maxHeight) layout.maxHeight = spec.maxHeight;
+  if (spec.widenReference) layout.widenReference = true;
+  // Template text boxes the slide doesn't use, exported empty (not the template's sample)
+  if (spec.clear) layout.clear = new Set(spec.clear.map(pick).filter(Boolean));
+  return layout;
 }
 
 function finishLayout(key, spec, slide, text, reference) {

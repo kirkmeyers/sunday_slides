@@ -1,0 +1,141 @@
+/**
+ * Worship Scripture theme layouts.
+ *
+ * A passage under a Song cue is split: the left half of the screen carries it
+ * and the right half mirrors the left exactly. It's set in one column when it
+ * fits, then in two columns with a divider and one reference across both, then
+ * in two columns with taller boxes. A passage under a Moment cue (Call to
+ * Worship, Pastoral Moment) is centered, in a box that can grow down to the
+ * same bottom edge. Past the last step the slide is flagged for the operator.
+ *
+ * Each passage is one justified block: no paragraph or poetry breaks unless
+ * the operator turns poetry on, or types breaks in the editor.
+ */
+
+import { isPoeticBook, poeticLines } from './bible.js';
+import { wrapLines, textArea, applyCase, maxLinesFor, slideTextElement, TEXT_INSET } from './layout.js';
+
+/** Resolved layouts that belong to the Worship Scripture theme. */
+export const isWorshipLayouts = layouts => !!layouts?.song2 && !!layouts?.moment;
+
+/** prose | poetry: the slide's own choice, else prose in this theme and the book's own form elsewhere. */
+export function textFormat(slide, layouts) {
+  if (slide.format) return slide.format;
+  if (isWorshipLayouts(layouts)) return 'prose';
+  return slide.ref && isPoeticBook(slide.ref.bookId) ? 'poetry' : 'prose';
+}
+
+/** The slide's automatic text in its format: poetry lines, or one running block. */
+export function formatText(source, format) {
+  const flat = String(source || '').replace(/\s*\n\s*/g, ' ').trim();
+  return format === 'poetry' ? poeticLines(flat) : flat;
+}
+
+const tall = (el, h) => (h && h !== el.bounds.h ? { ...el, bounds: { ...el.bounds, h } } : el);
+const lineCount = (text, el, measure) => wrapLines(applyCase(text || '', el.style), textArea(el).w, measure, el.style).length;
+const fits = (text, el, measure, metricsFor) => lineCount(text, el, measure) <= maxLinesFor(el, metricsFor(el.style));
+
+/**
+ * Two columns: break at the end of a sentence that leaves the columns closest
+ * to even (the first never shorter), as the deck's examples do; with no
+ * sentence end that fits, fill the first column and carry on in the second.
+ */
+export function splitColumns(text, el, measure, metricsFor) {
+  const max = maxLinesFor(el, metricsFor(el.style));
+  const words = text.split(/ +/);
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    if (!/[.!?;:][’”"]?$/.test(words[i - 1])) continue;
+    const a = words.slice(0, i).join(' ');
+    const b = words.slice(i).join(' ');
+    const la = lineCount(a, el, measure);
+    const lb = lineCount(b, el, measure);
+    if (la > max || lb > max || la < lb) continue;
+    if (!best || la - lb < best.diff) best = { a, b, diff: la - lb };
+  }
+  if (best) return { text: best.a, text2: best.b, fits: true };
+  // Fill the first column line by line
+  const lines = wrapLines(text, textArea(el).w, measure, el.style);
+  const first = lines.slice(0, max).map(l => l.tokens.map(t => t.word).join(' ')).join(' ');
+  const rest = text.slice(first.length).trim();
+  return { text: first, text2: rest, fits: lineCount(rest, el, measure) <= max };
+}
+
+/**
+ * Lay out one scripture slide in the Worship Scripture theme. Returns the slide
+ * with layout (scripture | song2 | moment), text, text2, boxHeight and overflow.
+ */
+export function fitWorship(slide, layouts, measure, metricsFor) {
+  const text = formatText(slide.source || slide.text, textFormat(slide, layouts));
+  const base = { ...slide, text, text2: undefined, boxHeight: undefined, textSize: undefined, widthDelta: 0, parts: 1, overflow: false };
+
+  if (slide.section?.kind === 'moment') {
+    const el = layouts.moment.text;
+    if (fits(text, el, measure, metricsFor)) return { ...base, layout: 'moment' };
+    const h = layouts.moment.maxHeight;
+    return { ...base, layout: 'moment', boxHeight: h, overflow: !fits(text, tall(el, h), measure, metricsFor) };
+  }
+
+  if (fits(text, layouts.scripture.text, measure, metricsFor)) return { ...base, layout: 'scripture' };
+  const col = layouts.song2.text;
+  const two = splitColumns(text, col, measure, metricsFor);
+  if (two.fits) return { ...base, layout: 'song2', text: two.text, text2: two.text2 };
+  const h = layouts.song2.maxHeight;
+  const taller = splitColumns(text, tall(col, h), measure, metricsFor);
+  return { ...base, layout: 'song2', text: taller.text, text2: taller.text2, boxHeight: h, overflow: !taller.fits };
+}
+
+// Room a widened reference keeps from the edge of its half of the screen (px at 4K)
+const REFERENCE_MARGIN = 48;
+
+/**
+ * A reference box wide enough for its text, widened about its own center
+ * (Lamentations 3:21-26 was widened by hand from 1032 to 1208), but no further
+ * than its half of the screen, or the whole screen for a centered one.
+ */
+export function referenceBox(el, text, measure, screenW) {
+  if (!text || !measure) return el;
+  const need = Math.ceil(measure(applyCase(text, el.style), el.style)) + TEXT_INSET * 2 + 8;
+  if (need <= el.bounds.w) return el;
+  const center = el.bounds.x + el.bounds.w / 2;
+  const half = screenW / 2;
+  const [lo, hi] = Math.abs(center - half) < 20 ? [0, screenW] : center < half ? [0, half] : [half, screenW];
+  const w = Math.min(need, 2 * (Math.min(center - lo, hi - center) - REFERENCE_MARGIN));
+  if (w <= el.bounds.w) return el;
+  return { ...el, bounds: { ...el.bounds, x: center - w / 2, w } };
+}
+
+/**
+ * The text boxes a slide fills, with the size each is drawn and exported at:
+ * [{ element (the template's), el (as drawn), field: text | text2 | reference, mirror }].
+ * Mirror boxes (the right half of a split slide) repeat the left half's text.
+ */
+export function slideBoxes(slide, layout, measure) {
+  if (!layout) return [];
+  const W = layout.slide.size.w;
+  const mirrors = layout.mirror || new Map();
+  const shape = (field, element) => {
+    if (field === 'reference') return layout.widenReference ? referenceBox(element, slide.kind === 'blank' ? '' : slide.reference, measure, W) : element;
+    const el = field === 'text' ? slideTextElement(slide, element) : element;
+    return tall(el, slide.boxHeight);
+  };
+  const out = [];
+  for (const element of layout.slide.elements) {
+    let field = null;
+    if (element === layout.text) field = 'text';
+    else if (element === layout.text2) field = 'text2';
+    else if (element === layout.reference) field = 'reference';
+    else if (mirrors.has(element)) field = mirrors.get(element);
+    if (!field) continue;
+    out.push({ element, el: shape(field, element), field, mirror: mirrors.has(element) });
+  }
+  return out;
+}
+
+/** The text a box shows. */
+export function boxText(slide, field) {
+  if (slide.kind === 'blank') return '';
+  if (field === 'reference') return slide.reference || '';
+  if (slide.needsText) return '';
+  return (field === 'text2' ? slide.text2 : slide.text) || '';
+}

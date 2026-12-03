@@ -46,3 +46,96 @@ test('sermon decks have no sections', () => {
   const p = parseRequestFile(NOV29.replace('Worship scripture – ', 'TA- '));
   assert.ok(buildSlides(p).every(s => !s.section));
 });
+
+// --- Worship Scripture theme -------------------------------------------------
+
+import { readFileSync } from 'node:fs';
+import { parseTheme, resolveLayouts } from '../src/theme.js';
+import { layoutSlides } from '../src/slides.js';
+import { buildPresentation } from '../src/propresenter.js';
+import { slideBoxes } from '../src/worship-layout.js';
+import worshipLayouts from '../src/themes/worship-scripture/layouts.js';
+
+const themeBytes = new Uint8Array(readFileSync(new URL('../src/themes/worship-scripture/Theme.bin', import.meta.url)));
+const layouts = () => resolveLayouts({ name: 'Worship Scripture', layouts: worshipLayouts }, parseTheme(themeBytes));
+// Every character half an em wide; Times' line height (about 1.15 em)
+const measure = (s, style) => s.length * style.size * 0.5 + (style.letterSpacing || 0) * s.length;
+const metricsFor = style => ({ ascent: 0.891 * style.size, descent: 0.216 * style.size, lineGap: 0.042 * style.size });
+
+// n sentences of 10 words each
+const sentences = n => Array.from({ length: n }, (_, i) => `Word${i} aa bb cc dd ee ff gg hh end.`).join(' ');
+const passage = (kind, text) => ({
+  id: 'x', kind: 'scripture', layout: 'scripture', group: 'g', text, source: text, reference: 'Psalm 34:1-9',
+  ref: { bookId: 19, chapter: 34, verse: 1, oneSlide: true, translation: 'ESV', label: 'Psalm 34:1-9' },
+  cues: [], checks: [], edited: false, section: { id: 'w1', kind, name: kind === 'song' ? 'Cornerstone' : 'Call to Worship' },
+});
+const fit = (kind, n) => layoutSlides([passage(kind, sentences(n))], layouts(), measure, metricsFor)[0];
+
+test('the theme blanks the deck’s sample verses', () => {
+  const text = new TextDecoder().decode(themeBytes);
+  assert.ok(!/LORD|soul/.test(text));
+});
+
+test('a song passage: one column, then two, then taller, then flagged', () => {
+  const one = fit('song', 4);
+  assert.equal(one.layout, 'scripture');
+  const two = fit('song', 22);
+  assert.equal(two.layout, 'song2');
+  assert.ok(!two.boxHeight && !two.overflow);
+  assert.ok(two.text.endsWith('end.') && two.text2.startsWith('Word'), 'splits at a sentence end');
+  assert.ok(two.text.length >= two.text2.length);
+  const taller = fit('song', 27);
+  assert.equal(taller.layout, 'song2');
+  assert.equal(taller.boxHeight, 1676);
+  assert.ok(!taller.overflow);
+  const flagged = fit('song', 40);
+  assert.ok(flagged.overflow);
+});
+
+test('a moment passage is centered, grows to y 2007, then is flagged', () => {
+  const short = fit('moment', 3);
+  assert.equal(short.layout, 'moment');
+  assert.ok(!short.boxHeight);
+  const grown = fit('moment', 16);
+  assert.equal(grown.layout, 'moment');
+  assert.equal(grown.boxHeight, 1494);
+  assert.ok(!grown.overflow);
+  const L = layouts();
+  assert.equal(Math.round(L.moment.text.bounds.y + grown.boxHeight), 2007);
+  assert.ok(fit('moment', 30).overflow);
+});
+
+test('worship passages are one block: no poetry lines', () => {
+  const s = layoutSlides([passage('song', 'The LORD is my shepherd; I shall not want.\nHe makes me lie down.')], layouts(), measure, metricsFor)[0];
+  assert.ok(!s.text.includes('\n'));
+  const poetry = layoutSlides([{ ...passage('song', 'The LORD is my shepherd; I shall not want. He makes me lie down in green pastures.'), format: 'poetry' }], layouts(), measure, metricsFor)[0];
+  assert.ok(poetry.text.includes('\n'));
+});
+
+test('the right half mirrors the left, and a long reference widens about its center', () => {
+  const L = layouts();
+  const slide = { ...fit('song', 22), reference: 'Lamentations 3:21-26 and more' };
+  const boxes = slideBoxes(slide, L.song2, measure);
+  const byName = n => boxes.find(b => b.element.name === n);
+  assert.equal(byName('Bible Text Right 1').field, 'text');
+  assert.equal(byName('Bible Text Right 2').field, 'text2');
+  assert.ok(byName('Bible Text Right 2').mirror);
+  const left = byName('Reference Left');
+  const center = b => b.bounds.x + b.bounds.w / 2;
+  assert.ok(left.el.bounds.w >= left.element.bounds.w);
+  assert.ok(Math.abs(center(left.el) - center(left.element)) < 0.01);
+  assert.ok(left.el.bounds.x + left.el.bounds.w <= 1920 - 48 + 0.01, 'stays in its half');
+});
+
+test('export fills both halves, names groups after the song, and clears unused boxes', () => {
+  const L = layouts();
+  const a = { ...fit('song', 4), id: 'a', text: 'Alphaword text here.' };
+  a.source = a.text;
+  const b = { ...a, id: 'b', section: { id: 'w2', kind: 'moment', name: 'Call to Worship' }, layout: 'moment', text: 'Betaword text.' };
+  const point = { id: 'p', kind: 'text', layout: 'point', group: 'p', text: 'Gammaword', reference: '', cues: [], checks: [] };
+  const pro = new TextDecoder('utf-8', { fatal: false }).decode(buildPresentation('t', [a, b, point], L, { w: 3840, h: 2160 }, { measure }));
+  assert.equal(pro.split('Alphaword').length - 1, 2, 'left and right');
+  assert.equal(pro.split('Betaword').length - 1, 1);
+  assert.ok(pro.includes('Cornerstone') && pro.includes('Call to Worship'));
+  assert.ok(!pro.includes('Verse text') && !/Reference}/.test(pro), 'no template sample text');
+});

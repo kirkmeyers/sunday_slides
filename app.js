@@ -6,7 +6,7 @@ import { setFontMap, measure, fontMetrics, clearMetricsCache, drawSlide, renderS
 import { fetchChapter, compareVerse, canFetchTranslation, textSource, translationName, TRANSLATIONS } from './src/bible.js';
 import { readLocalFonts, useFont, saveLocalFont, removeLocalFont, fontNames } from './src/local-fonts.js';
 import { restoreLocalBibles, saveLocalBible, removeLocalBible, validateBible, verseCount } from './src/local-bibles.js';
-import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText, slideTextElement } from './src/layout.js';
+import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText } from './src/layout.js';
 import { createTextBox, bindEditable, textToHtml, selectionOffsets, setSelectionOffsets } from './src/inline-editor.js';
 import { exportBundle, slideLabel } from './src/propresenter.js';
 import { staffTitle } from './src/team.js';
@@ -20,9 +20,11 @@ import christmas from './src/themes/christmas/index.js';
 import lifeOfJacob from './src/themes/life-of-jacob/index.js';
 import nopaw from './src/themes/nopaw/index.js';
 import sundayGeneric from './src/themes/sunday-generic/index.js';
+import worshipScripture from './src/themes/worship-scripture/index.js';
+import { slideBoxes, boxText, textFormat } from './src/worship-layout.js';
 import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 
-const THEMES = [christmas, lifeOfJacob, sundayGeneric, actsFall, nopaw];
+const THEMES = [christmas, lifeOfJacob, sundayGeneric, actsFall, nopaw, worshipScripture];
 
 /**
  * The Theme menu lists current themes, then "Archived themes ›", which swaps
@@ -246,7 +248,10 @@ async function loadRequestText(text, sourceLabel, { keepTheme = false } = {}) {
   // A request can name its theme (a Night of Prayer and Worship uses NOPAW),
   // or its series can (a series' theme, archived or not). The sample keeps
   // the theme selected, so it previews whichever theme was picked.
-  const named = !keepTheme && ((parsed.header.theme && themeNamed(parsed.header.theme)) || (parsed.header.series && themeNamed(parsed.header.series)));
+  let named = !keepTheme && ((parsed.header.theme && themeNamed(parsed.header.theme)) || (parsed.header.series && themeNamed(parsed.header.series)));
+  // A worship deck is always set in Worship Scripture, and a sermon never is
+  if (!keepTheme && isWorshipDeck(parsed.header)) named = worshipScripture;
+  else if (!keepTheme && (named || state.theme) === worshipScripture) named = sundayGeneric;
   if (named && named !== state.theme) {
     await loadTheme(named);
     renderThemeMenu(named);
@@ -602,9 +607,12 @@ function updateOverflow(slide) {
     slide.overflow = false;
     return;
   }
-  const el = slideTextElement(slide, layout.text);
-  const lines = wrapLines(applyCase(slide.text || '', el.style), textArea(el).w, measure, el.style).length;
-  slide.overflow = lines > maxLinesFor(el, fontMetrics(el.style));
+  // Every text box it fills (Worship Scripture's second column too)
+  slide.overflow = slideBoxes(slide, layout, measure).some(({ el, field, mirror }) => {
+    if (mirror || field === 'reference') return false;
+    const lines = wrapLines(applyCase(boxText(slide, field), el.style), textArea(el).w, measure, el.style).length;
+    return lines > maxLinesFor(el, fontMetrics(el.style));
+  });
 }
 
 let activeEditable = null; // the main text editable, for dimming and splitting
@@ -641,26 +649,34 @@ function renderSlideLayer() {
 
   const layout = state.layouts[slide.layout];
   const placeholders = { scripture: 'Verse text', nameplate: 'Communicator' };
-  const main = createTextBox(slideTextElement(slide, layout.text), { placeholder: placeholders[slide.kind] || 'Slide text' });
-  main.editor.innerHTML = textToHtml(slide.needsText ? '' : slide.text);
-  bindEditable(main.editor, { onSplit: splitAtCursor }, text => {
-    slide.text = text;
-    slide.edited = true;
-    if (slide.needsText && plainText(text).trim()) slide.needsText = false;
-    updateOverflow(slide);
-    slideEdited();
-  });
-  layer.appendChild(main.box);
-  activeEditable = main.editor;
-
-  if (layout.reference && ['scripture', 'quote', 'nameplate'].includes(slide.kind)) {
-    const ref = createTextBox(layout.reference, { placeholder: { quote: 'Author', nameplate: 'Title' }[slide.kind] || 'Reference' });
-    ref.editor.innerHTML = textToHtml(slide.reference || '');
-    bindEditable(ref.editor, {}, text => {
-      slide.reference = text.replace(/[{}]/g, '').replace(/\n/g, ' ');
-      slideEdited();
+  // Mirrored boxes (Worship Scripture's right half) are drawn on the canvas
+  // beneath, so it's redrawn as the left half changes
+  const mirrored = !!layout.mirror;
+  const boxes = slideBoxes(slide, layout, measure).filter(b => !b.mirror);
+  for (const { el, field } of boxes) {
+    if (field === 'reference') {
+      if (!['scripture', 'quote', 'nameplate'].includes(slide.kind)) continue;
+      const ref = createTextBox(el, { placeholder: { quote: 'Author', nameplate: 'Title' }[slide.kind] || 'Reference' });
+      ref.box.dataset.field = 'reference';
+      ref.editor.innerHTML = textToHtml(slide.reference || '');
+      bindEditable(ref.editor, {}, text => {
+        slide.reference = text.replace(/[{}]/g, '').replace(/\n/g, ' ');
+        slideEdited({ redraw: mirrored || !!layout.widenReference });
+      });
+      layer.appendChild(ref.box);
+      continue;
+    }
+    const box = createTextBox(el, { placeholder: field === 'text2' ? 'Second column' : placeholders[slide.kind] || 'Slide text' });
+    box.editor.innerHTML = textToHtml(boxText(slide, field));
+    bindEditable(box.editor, field === 'text' ? { onSplit: splitAtCursor } : {}, text => {
+      slide[field] = text;
+      slide.edited = true;
+      if (slide.needsText && plainText(text).trim()) slide.needsText = false;
+      updateOverflow(slide);
+      slideEdited({ redraw: mirrored });
     });
-    layer.appendChild(ref.box);
+    layer.appendChild(box.box);
+    if (field === 'text') activeEditable = box.editor;
   }
 }
 
@@ -683,6 +699,8 @@ function renderEditor() {
   $('edit-kind').value = slide.kind;
   const scripture = slide.kind === 'scripture' && slide.ref;
   $('translation-field').hidden = !scripture;
+  $('format-field').hidden = !scripture;
+  if (scripture) $('edit-format').value = textFormat(slide, state.layouts);
   if (scripture) {
     const source = slide.ref.sourceTranslation;
     $('edit-translation').innerHTML = Object.entries(TRANSLATIONS)
@@ -768,12 +786,28 @@ function renderAll() {
 
 // Re-render after an edit without rebuilding the whole grid every keystroke
 let editTimer = null;
-function slideEdited() {
+function slideEdited({ redraw = false } = {}) {
   clearTimeout(editTimer);
   editTimer = setTimeout(() => {
     renderEditorBadges();
     renderWarnings();
+    // The mirrored half, or a reference box that widens as it's typed in
+    if (redraw) {
+      drawEditorCanvas();
+      if (state.layouts[activeSlide()?.layout]?.widenReference) renderReferenceWidth();
+    }
   }, 60);
+}
+
+/** Keep the reference editor as wide as the box the slide is drawn with. */
+function renderReferenceWidth() {
+  const slide = activeSlide();
+  const layout = state.layouts[slide?.layout];
+  const ref = layout && slideBoxes(slide, layout, measure).find(b => b.field === 'reference' && !b.mirror);
+  const box = ref && $('slide-layer').querySelector('.slide-textbox[data-field="reference"]');
+  if (!box) return;
+  box.style.left = `${ref.el.bounds.x}px`;
+  box.style.width = `${ref.el.bounds.w}px`;
 }
 
 // ---------- Slide operations ----------
@@ -904,11 +938,36 @@ function toggleDim() {
 
 function autoLineBreaks() {
   const slide = activeSlide();
-  const source = slide.edited ? slide.text.replace(/\n/g, ' ') : slide.source || slide.text;
+  const typed = [slide.text, slide.text2].filter(Boolean).join(' ');
+  const source = slide.edited ? typed.replace(/\n/g, ' ') : slide.source || slide.text;
   const laid = relayout([{ ...slide, source, edited: false }]);
   state.slides.splice(state.active, 1, ...laid);
   renderAll();
   if (laid.length > 1) showToast(`Too long for one slide; split into ${laid.length}.`);
+}
+
+/**
+ * Poetry or prose for the active slide's passage. Its slides re-lay in the new
+ * form; one edited by hand keeps its text, except the slide being edited.
+ */
+function changeFormat(format) {
+  const slide = activeSlide();
+  const out = [];
+  for (const s of state.slides) {
+    if (s.group !== slide.group || s.kind !== 'scripture') {
+      out.push(s);
+      continue;
+    }
+    if (s.edited && s !== slide) {
+      out.push({ ...s, format });
+      continue;
+    }
+    const typed = [s.text, s.text2].filter(Boolean).join(' ').replace(/\n/g, ' ');
+    out.push(...relayout([{ ...s, format, source: s.edited ? typed : s.source || s.text, edited: false }]));
+  }
+  state.slides = out;
+  state.active = Math.min(state.active, state.slides.length - 1);
+  renderAll();
 }
 
 function useEsvText() {
@@ -1291,6 +1350,7 @@ function bindEvents() {
   $('btn-relayout').addEventListener('click', autoLineBreaks);
   $('btn-use-esv').addEventListener('click', useEsvText);
   $('edit-translation').addEventListener('change', e => changeTranslation(e.target.value));
+  $('edit-format').addEventListener('change', e => changeFormat(e.target.value));
   // A new communicator updates the nameplate, unless it was typed over
   $('communicator').addEventListener('change', e => {
     const name = e.target.value.trim();

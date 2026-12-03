@@ -4,7 +4,8 @@
  * content bar) and its text boxes, filled with the slide's text.
  */
 
-import { wrapLines, linePitch, baselineOffset, textArea, applyCase, slideTextElement } from './layout.js';
+import { wrapLines, linePitch, baselineOffset, textArea, applyCase } from './layout.js';
+import { slideBoxes, boxText } from './worship-layout.js';
 import { nameplateFit } from './nameplate.js';
 
 const measureCanvas = document.createElement('canvas');
@@ -144,6 +145,8 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
   const layout = layouts[slide.layout];
   // A nameplate's box behind the text grows or shrinks with the name and title
   const fit = nameplateFit(slide, layout, measure);
+  // Text boxes: main text, reference, and (Worship Scripture) second column and mirrors
+  const boxes = new Map(slideBoxes(slide, layout, measure).map(b => [b.element, b]));
   // ProPresenter lists a slide's elements front to back (Sunday Generic:
   // reference text, white tab, verse text, dark bar), so draw them in reverse
   for (const el of [...layout.slide.elements].reverse()) {
@@ -153,10 +156,10 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
       const b = el === fit.shape ? fit.shapeBounds : el.bounds;
       ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.globalAlpha = 1;
-    } else if (el === layout.text) {
-      if (!options.skipText) drawText(ctx, slideTextElement(slide, el), slide.needsText ? '' : slide.text, dimOpacity);
-    } else if (el === layout.reference) {
-      if (!options.skipText) drawText(ctx, el, slide.reference, dimOpacity);
+    } else if (boxes.has(el)) {
+      // The editor types over the boxes it edits; mirrored boxes are still drawn
+      const box = boxes.get(el);
+      if (!options.skipText || box.mirror) drawText(ctx, box.el, boxText(slide, box.field), dimOpacity);
     } else if (el.image && assets[el.image]) {
       const img = await loadImage(assets[el.image]);
       ctx.globalAlpha = el.opacity;

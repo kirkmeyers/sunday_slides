@@ -13,7 +13,8 @@ import {
   decode, encode, get, getMessage, setField, asInt,
   stringField, messageField, varintField, doubleField, floatField,
 } from './protobuf.js';
-import { parseRuns, slideTextElement } from './layout.js';
+import { parseRuns } from './layout.js';
+import { slideBoxes, boxText } from './worship-layout.js';
 import { nameplateFit, OPERATOR_BUILD } from './nameplate.js';
 import { KIND_LABELS, referenceLabel } from './slides.js';
 
@@ -182,26 +183,29 @@ function buildBaseSlide(slide, layouts, size, dimOpacity, measure) {
   const layout = slide.layout ? layouts[slide.layout] : null;
   if (layout) {
     const fit = nameplateFit(slide, layout, measure);
+    const boxes = new Map(slideBoxes(slide, layout, measure).map(b => [b.element, b]));
     for (const element of layout.slide.elements) {
       let rtf = null;
       let text = null;
-      if (element === layout.text) {
-        text = slide.kind === 'blank' || slide.needsText ? '' : slide.text;
+      const box = boxes.get(element);
+      if (box) {
+        text = boxText(slide, box.field);
         rtf = fillRtf(element.rtf, text, dimOpacity);
-        // A range shrunk to fit one slide: RTF sizes are in half-points
-        if (slide.textSize) rtf = rtf.replace(/\\fs\d+/g, `\\fs${Math.round(slide.textSize * 2)}`);
-        // A list: left-aligned lines (the box is narrowed and centered below)
-        if (slide.align === 'left') rtf = rtf.replace(/\\q[cjr](?![a-z])/g, '\\ql');
-      } else if (element === layout.reference) {
-        text = slide.kind === 'blank' ? '' : slide.reference || '';
-        rtf = fillRtf(element.rtf, text, dimOpacity);
+        if (box.field !== 'reference') {
+          // A range shrunk to fit one slide: RTF sizes are in half-points
+          if (slide.textSize) rtf = rtf.replace(/\\fs\d+/g, `\\fs${Math.round(slide.textSize * 2)}`);
+          // A list: left-aligned lines (the box is narrowed and centered below)
+          if (slide.align === 'left') rtf = rtf.replace(/\\q[cjr](?![a-z])/g, '\\ql');
+        }
+      } else if (layout.clear?.has(element)) {
+        text = '';
+        rtf = fillRtf(element.rtf, '', dimOpacity);
       }
       const length = text ? parseRuns(text).reduce((n, r) => n + r.text.length, 0) : 0;
-      // Always written: a slide's width change, a layout's textBounds or a
-      // widened nameplate can move a box from the template's
-      const bounds = element === layout.text ? slideTextElement(slide, element).bounds
-        : element === layout.reference ? element.bounds
-          : element === fit.shape ? fit.shapeBounds : element.moved ? element.bounds : null;
+      // Always written: a slide's width change, a layout's textBounds, a taller
+      // or wider worship box, or a widened nameplate can move a box from the template's
+      const bounds = box ? box.el.bounds
+        : element === fit.shape ? fit.shapeBounds : element.moved ? element.bounds : null;
       fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds)) });
     }
   }
