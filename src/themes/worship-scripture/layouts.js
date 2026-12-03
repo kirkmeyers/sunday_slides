@@ -17,9 +17,8 @@ export default {
   },
   // A passage under a Moment cue (Call to Worship, Pastoral Moment): centered
   moment: {
+    // A long passage carries on to more slides (worship-layout.js)
     slide: 'Psalm 103:8-14', text: 'Bible Text', reference: 'Reference',
-    // Grows down to y 2007, then it's flagged
-    maxHeight: 1494,
     widenReference: true,
   },
   // Any other text: the centered box, no reference

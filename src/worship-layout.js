@@ -4,9 +4,10 @@
  * A passage under a Song cue is split: the left half of the screen carries it
  * and the right half mirrors the left exactly. It's set in one column when it
  * fits, then in two columns with a divider and one reference across both, then
- * in two columns with taller boxes. A passage under a Moment cue (Call to
- * Worship, Pastoral Moment) is centered, in a box that can grow down to the
- * same bottom edge. Past the last step the slide is flagged for the operator.
+ * in two columns with taller boxes; past that it's flagged for the operator.
+ * A passage under a Moment cue (Call to Worship, Pastoral Moment) is centered,
+ * and when it's too long it carries on to more slides, each filled to the
+ * bottom of the box (wherever the box is full, not at a verse).
  *
  * Each passage is one justified block: no paragraph or poetry breaks unless
  * the operator turns poetry on, or types breaks in the editor.
@@ -62,27 +63,42 @@ export function splitColumns(text, el, measure, metricsFor) {
 }
 
 /**
- * Lay out one scripture slide in the Worship Scripture theme. Returns the slide
- * with layout (scripture | song2 | moment), text, text2, boxHeight and overflow.
+ * Text cut into pieces of at most `max` lines as the box wraps them, so each
+ * piece fills its slide. Line breaks typed or set as poetry are kept.
+ */
+export function fillSlides(text, el, measure, metricsFor) {
+  const max = maxLinesFor(el, metricsFor(el.style));
+  const lines = wrapLines(text, textArea(el).w, measure, el.style);
+  const pieces = [];
+  for (let i = 0; i < lines.length; i += max) {
+    const chunk = lines.slice(i, i + max);
+    pieces.push(chunk.map((l, k) => l.tokens.map(t => t.word).join(' ') + (k === chunk.length - 1 ? '' : l.wrapped ? ' ' : '\n')).join('').trim());
+  }
+  return pieces.filter(Boolean);
+}
+
+/**
+ * Lay out one scripture slide in the Worship Scripture theme. Returns the
+ * slides it becomes (more than one for a long Moment passage), each with
+ * layout (scripture | song2 | moment), text, text2, boxHeight and overflow.
  */
 export function fitWorship(slide, layouts, measure, metricsFor) {
   const text = formatText(slide.source || slide.text, textFormat(slide, layouts));
   const base = { ...slide, text, text2: undefined, boxHeight: undefined, textSize: undefined, widthDelta: 0, parts: 1, overflow: false };
 
   if (slide.section?.kind === 'moment') {
-    const el = layouts.moment.text;
-    if (fits(text, el, measure, metricsFor)) return { ...base, layout: 'moment' };
-    const h = layouts.moment.maxHeight;
-    return { ...base, layout: 'moment', boxHeight: h, overflow: !fits(text, tall(el, h), measure, metricsFor) };
+    const pieces = fillSlides(text, layouts.moment.text, measure, metricsFor);
+    if (pieces.length <= 1) return [{ ...base, layout: 'moment' }];
+    return pieces.map(piece => ({ ...base, layout: 'moment', text: piece, source: piece, parts: pieces.length }));
   }
 
-  if (fits(text, layouts.scripture.text, measure, metricsFor)) return { ...base, layout: 'scripture' };
+  if (fits(text, layouts.scripture.text, measure, metricsFor)) return [{ ...base, layout: 'scripture' }];
   const col = layouts.song2.text;
   const two = splitColumns(text, col, measure, metricsFor);
-  if (two.fits) return { ...base, layout: 'song2', text: two.text, text2: two.text2 };
+  if (two.fits) return [{ ...base, layout: 'song2', text: two.text, text2: two.text2 }];
   const h = layouts.song2.maxHeight;
   const taller = splitColumns(text, tall(col, h), measure, metricsFor);
-  return { ...base, layout: 'song2', text: taller.text, text2: taller.text2, boxHeight: h, overflow: !taller.fits };
+  return [{ ...base, layout: 'song2', text: taller.text, text2: taller.text2, boxHeight: h, overflow: !taller.fits }];
 }
 
 // Room a widened reference keeps from the edge of its half of the screen (px at 4K)

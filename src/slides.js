@@ -273,7 +273,17 @@ export function layoutSlides(slides, layouts, measure, metricsFor) {
       continue;
     }
     if (worship && slide.kind === 'scripture') {
-      out.push(fitWorship(slide, layouts, measure, metricsFor));
+      // A long Moment passage carries on to more slides: cues on the first,
+      // the sermon's closing cues on the last
+      const parts = fitWorship(slide, layouts, measure, metricsFor);
+      const last = parts.length - 1;
+      parts.forEach((part, i) => out.push(last ? {
+        ...part,
+        id: i === 0 ? slide.id : newId(),
+        cues: i === 0 ? (last && slide.endCues ? slide.cues.filter(c => !slide.endCues.includes(c)) : slide.cues) : i === last ? slide.endCues || [] : [],
+        checks: i === 0 ? slide.checks : [],
+        ...(i === last ? {} : { endCues: undefined }),
+      } : part));
       continue;
     }
     const el = layouts[slide.layout].text;

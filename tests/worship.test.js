@@ -54,6 +54,7 @@ import { parseTheme, resolveLayouts } from '../src/theme.js';
 import { layoutSlides } from '../src/slides.js';
 import { buildPresentation } from '../src/propresenter.js';
 import { slideBoxes } from '../src/worship-layout.js';
+import { wrapLines, textArea } from '../src/layout.js';
 import worshipLayouts from '../src/themes/worship-scripture/layouts.js';
 
 const themeBytes = new Uint8Array(readFileSync(new URL('../src/themes/worship-scripture/Theme.bin', import.meta.url)));
@@ -92,17 +93,27 @@ test('a song passage: one column, then two, then taller, then flagged', () => {
   assert.ok(flagged.overflow);
 });
 
-test('a moment passage is centered, grows to y 2007, then is flagged', () => {
+test('a long moment passage carries on to more slides, each filled to the bottom', () => {
   const short = fit('moment', 3);
   assert.equal(short.layout, 'moment');
   assert.ok(!short.boxHeight);
-  const grown = fit('moment', 16);
-  assert.equal(grown.layout, 'moment');
-  assert.equal(grown.boxHeight, 1494);
-  assert.ok(!grown.overflow);
   const L = layouts();
-  assert.equal(Math.round(L.moment.text.bounds.y + grown.boxHeight), 2007);
-  assert.ok(fit('moment', 30).overflow);
+  const text = sentences(30);
+  const slides = layoutSlides([{ ...passage('moment', text), cues: ['Moment: Call to Worship'] }], L, measure, metricsFor);
+  assert.ok(slides.length > 1);
+  const el = L.moment.text;
+  const max = Math.floor((el.bounds.h + 0.5) / ((0.891 + 0.216 + 0.042) * el.style.size * el.style.lineMultiple + el.style.leading));
+  const lines = t => wrapLines(t, textArea(el).w, measure, el.style).length;
+  slides.forEach((s, i) => {
+    assert.equal(s.layout, 'moment');
+    assert.ok(!s.boxHeight && !s.overflow);
+    if (i < slides.length - 1) assert.equal(lines(s.text), max, 'full slide');
+    assert.equal(s.parts, slides.length);
+  });
+  // Nothing lost or reordered
+  assert.equal(slides.map(s => s.text).join(' '), text);
+  assert.deepEqual(slides.map(s => s.cues.length), [1, ...Array(slides.length - 1).fill(0)]);
+  assert.equal(new Set(slides.map(s => s.id)).size, slides.length);
 });
 
 test('worship passages are one block: no poetry lines', () => {
