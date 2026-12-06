@@ -299,3 +299,16 @@ test('author-first quotes and "(attached)" pictures', async () => {
   assert.equal(slides[0].kind, 'placeholder');
   assert.equal(slides[0].text, 'Emery SOAP Picture');
 });
+
+test('a text line written "Author - quote" becomes a quote', () => {
+  const long = 'Now, as a literary historian, I am perfectly convinced that whatever else the Gospels are they are not legends.';
+  const slides = buildSlides(parseRequestFile(`# format: sunday-requests 1\n# service: 2026-12-06\n\nText: C. S. Lewis - ${long}\nText: Step 1 - Pray\nText: God is good - ${long}\n`))
+    .filter(s => s.kind !== 'nameplate');
+  assert.equal(slides[0].kind, 'quote');
+  assert.equal(slides[0].layout, 'scripture');
+  assert.equal(slides[0].reference, 'C. S. Lewis');
+  assert.equal(slides[0].text, long);
+  assert.equal(slides[1].kind, 'text', 'a short point stays text');
+  assert.equal(slides[2].kind, 'text', 'not a name');
+  assert.deepEqual(splitQuote(`Tim Keller – ${long}`), { text: long, author: 'Tim Keller' });
+});

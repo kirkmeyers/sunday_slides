@@ -64,8 +64,25 @@ function stripOuterQuotes(text) {
   return text.trim().replace(/^[“"‘']+/, '').replace(/[”"’']+$/, '').trim();
 }
 
+/**
+ * A quote written author first with a dash and no quote marks, as the
+ * listener sometimes sends it: "C. S. Lewis - Now, as a literary historian…".
+ * The author part must look like a name (a few capitalized words or initials)
+ * and the rest must be long, so a point like "Step 1 - Pray" isn't taken for one.
+ */
+export function authorFirstQuote(value) {
+  const m = value.match(/^((?:[A-Z][\w’'.]*\.?\s?){1,5}?)\s+[–—-]\s+(.+)$/);
+  if (!m) return null;
+  const author = m[1].trim();
+  const text = stripOuterQuotes(m[2]);
+  if (author.length > 40 || /\d/.test(author) || text.split(/\s+/).length < 12) return null;
+  return { text, author };
+}
+
 /** "“Quote…” – Charles Swindoll" -> { text, author } */
 export function splitQuote(value) {
+  const named = authorFirstQuote(value);
+  if (named) return named;
   const m = value.match(/^(.*\S)\s+[–—-]\s+([^–—]+)$/);
   if (m) return { text: stripOuterQuotes(m[1]), author: m[2].trim() };
   // Author first: St. Augustine: “Man’s Maker was made man…”
@@ -167,6 +184,12 @@ export function buildSlides(parsed) {
       const attached = entry.value.match(/^(.*?)\s*\((?:attached|see attached)\)\s*$/i);
       if (attached) {
         add(makeSlide('placeholder', { group, layout: null, text: attached[1], source: attached[1], checks: [...entry.checks] }));
+        return;
+      }
+      // "Text: C. S. Lewis - Now, as a literary historian…" is a quote
+      const named = entry.type === 'text' && authorFirstQuote(smartQuotes(entry.value));
+      if (named) {
+        add(makeSlide('quote', { group, text: named.text, reference: named.author, checks: [...entry.checks] }));
         return;
       }
       add(makeSlide(entry.type, { group, text: smartQuotes(entry.value), checks: [...entry.checks] }));
