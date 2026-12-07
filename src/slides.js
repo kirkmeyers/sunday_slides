@@ -216,7 +216,8 @@ export function buildSlides(parsed) {
       const split = entry.lines.length
         ? splitVerses(entry.lines.join(' '), ref)
         : { verses: [], startVerse: ref.startVerse, warnings: ['No verse text in the request file; fetch it from Bolls.'] };
-      const shownRef = { ...ref, startVerse: split.startVerse };
+      // Text that starts "24b …" quotes the second half of verse 24: the label says so
+      const shownRef = { ...ref, startVerse: split.startVerse, ...(split.verses[0]?.part === 'b' ? { startPart: 'b' } : {}) };
       const label = formatReference(shownRef);
       const reference = label; // the translation goes in the label, not on the slide
       let verses = split.verses.length ? split.verses : [{ n: ref.startVerse, text: '' }];
@@ -228,7 +229,7 @@ export function buildSlides(parsed) {
           text: v.text,
           verseText: v.text, // the manuscript's verse, for checking against the ESV
           reference,
-          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: ref.endVerse, ...(entry.oneSlide ? { oneSlide: true } : {}) },
+          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: ref.endVerse, ...(shownRef.startPart ? { startPart: shownRef.startPart } : {}), ...(ref.endPart ? { endPart: ref.endPart } : {}), ...(entry.oneSlide ? { oneSlide: true } : {}) },
           manuscript: v.text,
           // Entry-level notes only on the entry's first slide
           checks: i === 0 ? [...entry.checks, ...split.warnings] : [],

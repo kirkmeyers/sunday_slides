@@ -3,7 +3,7 @@ import { parseRequestFile, extractCommunicatorLastName, serviceDateCode } from '
 import { buildSlides, layoutSlides, layoutForKind, newId, KIND_LABELS, passageSlides, referenceLabel, nameplateSlide, fitRunWidths, fitLists } from './src/slides.js';
 import { parseTheme, resolveLayouts } from './src/theme.js';
 import { setFontMap, measure, fontMetrics, clearMetricsCache, drawSlide, renderSlidePng } from './src/render.js';
-import { fetchChapter, compareVerse, canFetchTranslation, textSource, translationName, TRANSLATIONS } from './src/bible.js';
+import { fetchChapter, compareVerse, passageVerses, canFetchTranslation, textSource, translationName, TRANSLATIONS } from './src/bible.js';
 import { readLocalFonts, useFont, saveLocalFont, removeLocalFont, fontNames } from './src/local-fonts.js';
 import { restoreLocalBibles, saveLocalBible, removeLocalBible, validateBible, verseCount } from './src/local-bibles.js';
 import { parseRuns, plainText, wrapLines, textArea, applyCase, maxLinesFor, setDim, isAllDim, sliceText } from './src/layout.js';
@@ -346,8 +346,9 @@ async function fillMissingText() {
       }
     }
     let verses = [];
+    const halves = passageVerses(chapterText, { ...first.ref, startVerse: start, endVerse: endVerse ?? start }, start, endVerse ?? start);
     for (let n = start; n <= (endVerse ?? start); n++) {
-      const text = chapterText.find(c => c.verse === n)?.text || '';
+      const text = halves.find(c => c.verse === n)?.text || '';
       verses.push({ n, text, manuscript: '' });
     }
     // One slide for the whole range when the request listed it as one slide
@@ -428,10 +429,14 @@ async function verifyScripture() {
     } else if (result.kind === 'spacing' && whole && !slide.edited) {
       changed += 1;
       next.push(...relayout([{ ...slide, source: verse.text, verseText: verse.text, checks: [...slide.checks, { esv: true, text: `Verse ${slide.ref.verse}: fixed spacing to match the ${translationName(slide.ref.translation)}.` }] }]));
-    } else if (result.kind === 'partial' && whole && !slide.edited && result.rest) {
+    } else if (result.kind === 'partial' && whole && !slide.edited && (result.lead || result.rest)) {
       changed += 1;
-      const source = `${slide.source} {${result.rest}}`;
-      next.push(...relayout([{ ...slide, source, checks: [...slide.checks, { esv: true, text: `Verse ${slide.ref.verse} is quoted in part; the rest of the verse is dimmed.` }] }]));
+      // The words left off are shown dimmed; an ellipsis that stood for them goes
+      let quoted = slide.source;
+      if (result.lead) quoted = quoted.replace(/^\s*(?:…|\.\.\.)\s*/, '');
+      if (result.rest) quoted = quoted.replace(/\s*(?:…|\.\.\.)\s*$/, '');
+      const source = `${result.lead ? `{${result.lead}} ` : ''}${quoted}${result.rest ? ` {${result.rest}}` : ''}`;
+      next.push(...relayout([{ ...slide, source, checks: [...slide.checks, { esv: true, text: `Verse ${slide.ref.verse} is quoted in part; the words left off are dimmed.` }] }]));
     } else {
       if (result.kind !== 'same' && first) slide.checks = [...slide.checks, { esv: true, text: `Verse ${slide.ref.verse} differs slightly from the ${translationName(slide.ref.translation)}. Compare in the editor.` }];
       next.push(slide);
@@ -1030,10 +1035,11 @@ async function changeTranslation(code) {
       $('edit-translation').value = slide.ref.translation;
       return;
     }
+    const passageRef = { ...slide.ref, startVerse: verses[0].n };
     for (const v of verses) {
       // A range on one slide (Slide N: lines, every worship passage) is the whole range
       const end = slide.ref.oneSlide ? slide.ref.endVerse ?? v.n : v.n;
-      const range = chapter.filter(c => c.verse >= v.n && c.verse <= end);
+      const range = passageVerses(chapter, passageRef, v.n, end);
       v.text = range.map(c => c.text).filter(Boolean).join(' ');
       if (!v.text) missing += 1;
     }

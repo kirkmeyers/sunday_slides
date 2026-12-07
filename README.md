@@ -14,7 +14,8 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 - **References without verse text:** some communicators' manuscripts give only references (Dave Bruskas's sermon notes). A `Scripture:` entry with no `>` lines gets its passage from Bolls, or from a translation file loaded in Settings, one slide per verse, in the request's translation. The panel notes it once so the operator can check the verse ranges. References are read as manuscripts write them, including "I Thessalonians" and a trailing period ("Romans 14:17.").
 - **Checked against the ESV:** on load, each verse is compared with the ESV from the Bolls Bible API.
   - Spacing slips like "brothersand" are fixed.
-  - When the manuscript quotes only the start of a verse, the rest of the verse is shown dimmed.
+  - When the manuscript quotes only part of a verse (its start, its end, or partway in after an ellipsis), the words it left off are shown dimmed.
+- **Half verses:** a verse letter quotes part of a verse. `Mark 5:21-24a` ends with verse 24 up to its first sentence break, and `Mark 5:24b-32` starts with the rest of it. The letter stays in the reference on the slide, and when the text is fetched, the other half of the verse is shown dimmed. Text that starts `24b …` is read as the second half of verse 24.
   - Anything else that differs is flagged, with a side-by-side comparison and a Use ESV text button.
 - **Line breaks like the operators make them:** points are balanced over their lines, breaking at phrase boundaries, and scripture avoids ending on a one-word line.
   - In a left-aligned box (Acts – Fall), the last words move down with a line break.

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseRequestFile, extractCommunicatorLastName, serviceDateCode } from '../src/requests.js';
-import { parseReference, formatReference, splitVerses, poeticLines, compareVerse, cleanVerseText } from '../src/bible.js';
+import { parseReference, formatReference, splitVerses, poeticLines, compareVerse, cleanVerseText, verseHalf, passageVerses } from '../src/bible.js';
 import { buildSlides, splitQuote } from '../src/slides.js';
 import { parseTheme, resolveLayouts } from '../src/theme.js';
 import { buildPresentation, fillRtf } from '../src/propresenter.js';
@@ -311,4 +311,44 @@ test('a text line written "Author - quote" becomes a quote', () => {
   assert.equal(slides[1].kind, 'text', 'a short point stays text');
   assert.equal(slides[2].kind, 'text', 'not a name');
   assert.deepEqual(splitQuote(`Tim Keller – ${long}`), { text: long, author: 'Tim Keller' });
+});
+
+test('reads half-verse references and text (Mark 5:21-24a, 5:24b-32)', () => {
+  const a = parseReference('Mark 5:21-24a');
+  assert.equal(a.endVerse, 24);
+  assert.equal(a.endPart, 'a');
+  assert.equal(formatReference(a), 'Mark 5:21-24a');
+  const b = parseReference('Mark 5:24b-32');
+  assert.equal(b.startPart, 'b');
+  assert.equal(formatReference(b), 'Mark 5:24b-32');
+  assert.equal(formatReference(parseReference('Mark 5:24b')), 'Mark 5:24b');
+  assert.equal(parseReference('Mark 5:24ab'), null);
+
+  // The listener's "24b" in the text is the verse number, not part of the verse
+  const split = splitVerses('24b And a great crowd followed him and thronged about him. 25 And there was a woman', parseReference('Mark 5:24-25'));
+  assert.equal(split.verses[0].text, 'And a great crowd followed him and thronged about him.');
+  assert.equal(split.verses[0].part, 'b');
+
+  const built = buildSlides(parseRequestFile('# communicator: Wes Butler\nScripture: Mark 5:24-25\n> 24b And a great crowd followed him. 25 And there was a woman'));
+  assert.equal(built.find(x => x.kind === 'scripture').reference, 'Mark 5:24b-25');
+
+  const v24 = 'And he went with him. And a great crowd followed him and thronged about him.';
+  assert.equal(verseHalf(v24, 'a'), 'And he went with him. {And a great crowd followed him and thronged about him.}');
+  assert.equal(verseHalf(v24, 'b'), '{And he went with him.} And a great crowd followed him and thronged about him.');
+  const fetched = passageVerses([{ verse: 24, text: v24 }, { verse: 25, text: 'And there was a woman' }], { ...b, endVerse: 25 }, 24, 25);
+  assert.ok(fetched[0].text.startsWith('{And he went with him.}'));
+  assert.equal(fetched[1].text, 'And there was a woman');
+});
+
+test('a verse quoted from partway in is quoted in part', () => {
+  const v24 = 'And he went with him. And a great crowd followed him and thronged about him.';
+  const second = compareVerse('And a great crowd followed him and thronged about him.', v24);
+  assert.equal(second.kind, 'partial');
+  assert.equal(second.lead, 'And he went with him.');
+  assert.equal(second.rest, '');
+  const job = compareVerse('… “Naked I came from my mother’s womb, and naked shall I return.', 'And he said, “Naked I came from my mother’s womb, and naked shall I return. The Lord gave, and the Lord has taken away.”');
+  assert.equal(job.kind, 'partial');
+  assert.equal(job.lead, 'And he said,');
+  assert.equal(job.rest, 'The Lord gave, and the Lord has taken away.”');
+  assert.equal(compareVerse('And a great crowd followed someone else entirely.', v24).kind, 'differs');
 });

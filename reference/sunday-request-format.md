@@ -42,8 +42,8 @@ Each entry starts with a type and a colon.
 | Line | Meaning | Example |
 | --- | --- | --- |
 | `Point:` | A sermon point. One slide. | `Point: Pray for a miracle` |
-| `Scripture:` | A scripture slide (or slides). The reference, with the translation in parentheses when it isn't the header's. | `Scripture: Acts 26:9-11` |
-| `> ` | The verse text, on the lines right after a `Scripture:` line, as the communicator wrote it in the manuscript. Verse numbers stay inline. | `> 9 “I myself was convinced…` |
+| `Scripture:` | A scripture slide (or slides). The reference, with the translation in parentheses when it isn't the header's. A letter after the first or last verse quotes part of it: `a` is the verse up to its first sentence break, `b` the rest. | `Scripture: Acts 26:9-11`, `Scripture: Mark 5:24b-32` |
+| `> ` | The verse text, on the lines right after a `Scripture:` line, as the communicator wrote it in the manuscript. Verse numbers stay inline. A verse that starts partway in keeps its letter (`> 24b And a great crowd…`); an ellipsis at the start of a verse means it's quoted partway in. | `> 9 “I myself was convinced…` |
 | `Quote:` | A quote. The quote comes first, then ` – ` and who said it. | `Quote: “You have, like no other person…” – Charles Swindoll` |
 | `Text:` | Any other on-screen text: a question, a prompt, a list item. One slide. | `Text: There was a time in my life when…` |
 | `Slide N:` | One slide in a slide-by-slide list, as for a Night of Prayer and Worship. A reference puts that whole range on one slide (the text shrinks to fit if it's long), in the translation in parentheses. Anything else is a text slide. | `Slide 3: Colossians 1:16 (NASB 1995)` |

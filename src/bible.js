@@ -226,18 +226,23 @@ async function localChapter(code, bookId, chapter) {
 
 /**
  * Parse a reference like "Acts 26:1-8", "Psalms 139:16", "Romans 8:18 (NIV)"
- * or "Acts 27:44-28:2". Returns null if it isn't a reference we understand.
+ * or "Acts 27:44-28:2". A verse letter quotes part of a verse: "Mark 5:21-24a"
+ * ends with the first half of verse 24, "Mark 5:24b-32" starts with its second
+ * half (startPart / endPart). Returns null if it isn't a reference we understand.
  */
 export function parseReference(raw, defaultTranslation = 'ESV') {
   // Ignore punctuation a manuscript leaves after a reference ("Romans 14:17.")
-  const m = raw.trim().replace(/[.,;:]+$/, '').match(/^(.+?)\s+(\d+)(?::(\d+)(?:\s*[-–]\s*(?:(\d+):)?(\d+))?)?\s*(?:\(([^)]+)\))?$/);
+  const m = raw.trim().replace(/[.,;:]+$/, '').match(/^(.+?)\s+(\d+)(?::(\d+)([ab])?(?:\s*[-–]\s*(?:(\d+):)?(\d+)([ab])?)?)?\s*(?:\(([^)]+)\))?$/);
   if (!m) return null;
   const book = lookupBook(m[1]);
   if (!book) return null;
   const chapter = +m[2];
   const startVerse = m[3] ? +m[3] : null;
-  const endChapter = m[4] ? +m[4] : chapter;
-  const endVerse = m[5] ? +m[5] : startVerse;
+  const endChapter = m[5] ? +m[5] : chapter;
+  const endVerse = m[6] ? +m[6] : startVerse;
+  // "Mark 5:24b" alone is one verse, so its letter is on both ends
+  const startPart = m[4] || null;
+  const endPart = m[6] ? m[7] || null : startPart;
   return {
     bookId: book.id,
     book: book.name,
@@ -245,7 +250,9 @@ export function parseReference(raw, defaultTranslation = 'ESV') {
     startVerse,
     endChapter,
     endVerse,
-    translation: normalizeTranslation(m[6] || defaultTranslation),
+    ...(startPart ? { startPart } : {}),
+    ...(endPart ? { endPart } : {}),
+    translation: normalizeTranslation(m[8] || defaultTranslation),
   };
 }
 
@@ -255,13 +262,45 @@ function displayBook(ref) {
   return ref.book;
 }
 
-/** Format a parsed reference for the slide, e.g. "Acts 27:21-25". */
+/** Format a parsed reference for the slide, e.g. "Acts 27:21-25" or "Mark 5:24b-32". */
 export function formatReference(ref) {
   const book = displayBook(ref);
   if (ref.startVerse == null) return `${book} ${ref.chapter}`;
-  if (ref.endChapter !== ref.chapter) return `${book} ${ref.chapter}:${ref.startVerse}-${ref.endChapter}:${ref.endVerse}`;
-  if (ref.endVerse !== ref.startVerse) return `${book} ${ref.chapter}:${ref.startVerse}-${ref.endVerse}`;
-  return `${book} ${ref.chapter}:${ref.startVerse}`;
+  const start = `${ref.startVerse}${ref.startPart || ''}`;
+  const end = `${ref.endVerse}${ref.endPart || ''}`;
+  if (ref.endChapter !== ref.chapter) return `${book} ${ref.chapter}:${start}-${ref.endChapter}:${end}`;
+  if (start !== end) return `${book} ${ref.chapter}:${start}-${end}`;
+  return `${book} ${ref.chapter}:${start}`;
+}
+
+/**
+ * Half of a verse, for a reference with a verse letter: "a" is the verse up to
+ * its first sentence break, "b" the rest. The other half is kept, dimmed, the
+ * way a verse quoted in part is shown. A verse with no sentence break is whole.
+ */
+export function verseHalf(text, part) {
+  if (!part || !text) return text;
+  const m = text.match(/^(.+?[.;:?!][’”"]?)\s+(?=\S)/);
+  if (!m) return text;
+  const first = m[1];
+  const rest = text.slice(m[0].length);
+  return part === 'a' ? `${first} {${rest}}` : `{${first}} ${rest}`;
+}
+
+/**
+ * Published verses for a passage, with a lettered first or last verse halved
+ * ("Mark 5:24b-32" dims the first half of verse 24). `verses` is [{ verse, text }];
+ * `ref` needs startVerse, endVerse and its letters.
+ */
+export function passageVerses(verses, ref, from, to) {
+  return verses
+    .filter(v => v.verse >= from && v.verse <= to)
+    .map(v => {
+      let text = v.text || '';
+      if (ref.startPart === 'b' && v.verse === ref.startVerse) text = verseHalf(text, 'b');
+      if (ref.endPart === 'a' && v.verse === ref.endVerse) text = verseHalf(text, 'a');
+      return { verse: v.verse, text };
+    });
 }
 
 /** Curly quotes and apostrophes, as typeset Bibles print them. */
@@ -304,16 +343,19 @@ export function splitVerses(rawText, ref) {
   }
 
   const markerAt = (n, from) => {
-    const re = new RegExp(`(^|[\\s“”‘’"(—])${n}\\s+(?=\\S)`, 'g');
+    const re = new RegExp(`(^|[\\s“”‘’"(—])${n}[ab]?\\s+(?=\\S)`, 'g');
     re.lastIndex = from;
     const m = re.exec(text);
     return m ? { index: m.index + m[1].length, end: m.index + m[0].length } : null;
   };
 
   let start = ref.startVerse;
-  const lead = text.match(/^(\d{1,3})\s+/);
+  // "24b And a great crowd…": the text starts partway into verse 24
+  const lead = text.match(/^(\d{1,3})([ab])?\s+/);
+  let firstPart = ref.startPart || null;
   if (lead && +lead[1] >= start - 1 && +lead[1] <= ref.endVerse) {
     start = +lead[1];
+    firstPart = lead[2] || (start === ref.startVerse ? firstPart : null);
     text = text.slice(lead[0].length);
   } else {
     // No leading number. If the reference's own first verse number shows up
@@ -341,6 +383,9 @@ export function splitVerses(rawText, ref) {
     bodyStart = next.end;
   }
   verses.push({ n, text: text.slice(bodyStart).trim() });
+  if (firstPart === 'b') verses[0].part = 'b';
+  const last = verses[verses.length - 1];
+  if (ref.endPart === 'a' && last.n === ref.endVerse && !last.part) last.part = 'a';
   return { verses: verses.filter(v => v.text), startVerse: start, warnings };
 }
 
@@ -451,25 +496,33 @@ function fold(s) {
  * Compare a manuscript verse with the published text.
  *   'same'     - matches (ignoring punctuation and spacing)
  *   'spacing'  - only spaces differ (e.g. "inthe"); safe to take the published text
- *   'partial'  - the manuscript quotes the start of the verse; `rest` is what it left off
+ *   'partial'  - the manuscript quotes part of the verse: its start ("24a"), its
+ *                end ("24b", or "… Naked I came" partway in) or a stretch between.
+ *                `lead` and `rest` are the published words it left off before and after.
  *   'differs'  - anything else
  */
 export function compareVerse(manuscript, published) {
-  const a = fold(manuscript);
+  // An ellipsis at either end only says the quote is part of the verse
+  const quoted = manuscript.replace(/^[\s“‘"]*(?:…|\.\.\.)\s*/, '').replace(/\s*(?:…|\.\.\.)[\s”’"]*$/, '');
+  const a = fold(quoted);
   const b = fold(published);
-  if (a === b) return { kind: 'same' };
+  if (fold(manuscript) === b) return { kind: 'same' };
   if (a.replace(/ /g, '') === b.replace(/ /g, '')) return { kind: 'spacing' };
-  if (a.length >= 12 && b.startsWith(a + ' ')) {
-    // Find where the quoted part ends in the published text, by word count
-    const quotedWords = a.split(' ').length;
+  const at = ` ${b} `.indexOf(` ${a} `);
+  if (a.length >= 12 && at >= 0) {
+    // Where the quoted part starts and ends in the published text, by word count
     const pubWords = published.split(/\s+/);
+    const wordsBefore = at ? b.slice(0, at - 1).split(' ').length : 0;
+    const wordsQuoted = a.split(' ').length;
     let seen = 0;
-    let cut = 0;
-    for (let i = 0; i < pubWords.length && seen < quotedWords; i++) {
+    let from = 0;
+    let to = 0;
+    for (let i = 0; i < pubWords.length && seen < wordsBefore + wordsQuoted; i++) {
       seen += fold(pubWords[i]).split(' ').filter(Boolean).length;
-      cut = i + 1;
+      if (seen <= wordsBefore) from = i + 1;
+      to = i + 1;
     }
-    return { kind: 'partial', rest: pubWords.slice(cut).join(' ') };
+    return { kind: 'partial', lead: pubWords.slice(0, from).join(' '), rest: pubWords.slice(to).join(' ') };
   }
   return { kind: 'differs' };
 }
