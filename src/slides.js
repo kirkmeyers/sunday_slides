@@ -25,7 +25,7 @@ import { staffTitle } from './team.js';
 import { isWorshipDeck, worshipSection } from './worship.js';
 import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
 import { isWorshipLayouts, fitWorship, textFormat, formatText } from './worship-layout.js';
-import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
+import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, splitPoetry, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
 
 let nextId = 1;
 export function newId() {
@@ -328,9 +328,10 @@ export function layoutSlides(slides, layouts, measure, metricsFor) {
 
     // Poetry or prose: the book's own form, unless the operator picked one
     const poetic = slide.kind === 'scripture' && slide.ref && textFormat(slide, layouts) === 'poetry';
-    let text = poetic ? poeticLines(source) : slide.format === 'prose' ? formatText(source, 'prose') : source;
+    // A slide from a split poetic verse keeps the lines it was given
+    let text = poetic ? (slide.parts > 1 && source.includes('\n') ? source : poeticLines(source)) : slide.format === 'prose' ? formatText(source, 'prose') : source;
     const maxLines = maxLinesFor(el, metricsFor(style));
-    const chunks = poetic ? [text] : splitToFit(text, width, maxLines, measure, style);
+    const chunks = poetic ? splitPoetry(text, width, maxLines, measure, style) : splitToFit(text, width, maxLines, measure, style);
     chunks.forEach((chunk, i) => {
       // A justified box avoids one-word last lines by width (fitRunWidths), not a line break,
       // which would leave a short unstretched line in the middle of the block

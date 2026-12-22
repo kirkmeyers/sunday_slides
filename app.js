@@ -20,11 +20,14 @@ import christmas from './src/themes/christmas/index.js';
 import lifeOfJacob from './src/themes/life-of-jacob/index.js';
 import nopaw from './src/themes/nopaw/index.js';
 import sundayGeneric from './src/themes/sunday-generic/index.js';
+import songOfSolomon from './src/themes/song-of-solomon/index.js';
+import songOfSolomonMens from './src/themes/song-of-solomon/mens-night.js';
+import songOfSolomonWomens from './src/themes/song-of-solomon/womens-night.js';
 import worshipScripture from './src/themes/worship-scripture/index.js';
-import { slideBoxes, boxText, textFormat } from './src/worship-layout.js';
+import { slideBoxes, boxText, textFormat, referenceTooWide } from './src/worship-layout.js';
 import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
 
-const THEMES = [christmas, lifeOfJacob, sundayGeneric, actsFall, nopaw, worshipScripture];
+const THEMES = [christmas, songOfSolomon, songOfSolomonMens, songOfSolomonWomens, lifeOfJacob, sundayGeneric, actsFall, nopaw, worshipScripture];
 
 /**
  * The Theme menu lists current themes, then "Archived themes ›", which swaps
@@ -196,6 +199,14 @@ async function loadLicensedFonts(config) {
   return [...missing];
 }
 
+const BG_MODES = ['video', 'black', 'light', 'checker'];
+const BG_LABELS = { video: 'Background: video', black: 'Background: black', light: 'Background: light', checker: 'Background: transparent' };
+function applyBg() {
+  $('canvas-frame').className = `canvas-frame bg-${state.bg}`;
+  $('btn-bg').textContent = BG_LABELS[state.bg];
+  document.querySelectorAll('.thumb').forEach(t => (t.className = `thumb bg-${state.bg}`));
+}
+
 async function loadTheme(config) {
   const bytes = new Uint8Array(await (await fetch(config.themeUrl)).arrayBuffer());
   const parsed = parseTheme(bytes);
@@ -203,6 +214,9 @@ async function loadTheme(config) {
   state.layouts = resolveLayouts(config, parsed);
   const anyLayout = Object.values(state.layouts)[0];
   state.size = anyLayout.slide.size;
+  // A series on a light background is previewed on one
+  state.bg = config.previewBg || storageGet('bg', 'video');
+  applyBg();
   setFontMap(config.fonts);
   clearMetricsCache();
   // Wait for the slide fonts before anything is measured
@@ -460,6 +474,7 @@ function slideIssues(slide) {
   const issues = slide.checks.map(c => (typeof c === 'string' ? { text: c } : c)).filter(c => !(fetching && NO_VERSE_TEXT.test(c.text)));
   if (slide.needsText && !fetching) issues.push({ danger: true, text: 'Verse text needed.' });
   if (slide.overflow) issues.push({ danger: true, text: 'Text is too tall for the box; split or shorten it.' });
+  if (slide.layout && slide.kind !== 'nameplate' && slide.kind !== 'blank' && referenceTooWide(slide, state.layouts[slide.layout], measure)) issues.push({ danger: true, text: `${slide.kind === 'quote' ? 'The author' : 'The reference'} is too long for the frame; shorten it.` });
   if (slide.kind === 'nameplate' && slide.layout && nameplateFit(slide, state.layouts[slide.layout], measure).tooWide) issues.push({ danger: true, text: OPERATOR_BUILD });
   return issues;
 }
@@ -1133,6 +1148,7 @@ async function exportProPresenter() {
       assets: state.theme.assets,
       dimOpacity: state.dimOpacity,
       measure,
+      dimAlpha: state.theme.dimAlpha,
       metrics: fontMetrics, // line spacing, for Worship Scripture's dividers
     });
     downloadBlob(blob, `${name}.probundle`);
@@ -1421,16 +1437,10 @@ function bindEvents() {
     });
   });
 
-  const bgModes = ['video', 'black', 'checker'];
-  const bgLabels = { video: 'Background: video', black: 'Background: black', checker: 'Background: transparent' };
-  const applyBg = () => {
-    $('canvas-frame').className = `canvas-frame bg-${state.bg}`;
-    $('btn-bg').textContent = bgLabels[state.bg];
-    document.querySelectorAll('.thumb').forEach(t => (t.className = `thumb bg-${state.bg}`));
-  };
   $('btn-bg').addEventListener('click', () => {
-    state.bg = bgModes[(bgModes.indexOf(state.bg) + 1) % bgModes.length];
-    storageSet('bg', state.bg);
+    state.bg = BG_MODES[(BG_MODES.indexOf(state.bg) + 1) % BG_MODES.length];
+    // A theme with its own background starts on it each time, so other themes keep the choice made on them
+    if (!state.theme?.previewBg) storageSet('bg', state.bg);
     applyBg();
   });
   applyBg();

@@ -194,6 +194,12 @@ function withExtras(layout, spec, pick) {
     layout.dividerLines = spec.dividerLines;
   }
   if (spec.widenReference) layout.widenReference = true;
+  // Song of Solomon: the drawn frame around the reference, which widens with it,
+  // and the room (px, both sides together) kept between the two
+  if (spec.referencePad) layout.referencePad = spec.referencePad;
+  if (spec.referenceFrame) layout.referenceFrame = layout.slide.elements.find(e => e.image === spec.referenceFrame) || null;
+  // A nameplate on fixed art: the widest line the art holds
+  if (spec.artWidth) layout.artWidth = spec.artWidth;
   // Template text boxes the slide doesn't use, exported empty (not the template's sample)
   if (spec.clear) layout.clear = new Set(spec.clear.map(pick).filter(Boolean));
   return layout;

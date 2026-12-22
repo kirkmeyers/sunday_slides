@@ -5,7 +5,7 @@
  */
 
 import { wrapLines, linePitch, baselineOffset, textArea, applyCase } from './layout.js';
-import { slideBoxes, boxText, dividerBounds } from './worship-layout.js';
+import { slideBoxes, boxText, dividerBounds, frameBounds } from './worship-layout.js';
 import { nameplateFit } from './nameplate.js';
 
 const measureCanvas = document.createElement('canvas');
@@ -148,6 +148,7 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
   // Text boxes: main text, reference, and (Worship Scripture) second column and mirrors
   const boxes = new Map(slideBoxes(slide, layout, measure).map(b => [b.element, b]));
   const dividers = dividerBounds(slide, layout, measure, fontMetrics);
+  const frames = frameBounds(slide, layout, measure);
   // ProPresenter lists a slide's elements front to back (Sunday Generic:
   // reference text, white tab, verse text, dark bar), so draw them in reverse
   for (const el of [...layout.slide.elements].reverse()) {
@@ -164,7 +165,11 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
     } else if (el.image && assets[el.image]) {
       const img = await loadImage(assets[el.image]);
       ctx.globalAlpha = el.opacity;
-      ctx.drawImage(img, el.bounds.x, el.bounds.y, el.bounds.w, el.bounds.h);
+      // ProPresenter fits an image fill inside its box, keeping its shape
+      const b = frames.get(el) || el.bounds;
+      const scale = Math.min(b.w / img.naturalWidth, b.h / img.naturalHeight);
+      const [w, h] = [img.naturalWidth * scale, img.naturalHeight * scale];
+      ctx.drawImage(img, b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h);
       ctx.globalAlpha = 1;
     }
   }

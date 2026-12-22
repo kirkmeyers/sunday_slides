@@ -109,16 +109,48 @@ const REFERENCE_MARGIN = 48;
  * (Lamentations 3:21-26 was widened by hand from 1032 to 1208), but no further
  * than its half of the screen, or the whole screen for a centered one.
  */
-export function referenceBox(el, text, measure, screenW) {
+export function referenceBox(el, text, measure, screenW, pad = TEXT_INSET * 2 + 8, maxW = Infinity) {
   if (!text || !measure) return el;
-  const need = Math.ceil(measure(applyCase(text, el.style), el.style)) + TEXT_INSET * 2 + 8;
+  const need = Math.ceil(measure(applyCase(text, el.style), el.style)) + pad;
   if (need <= el.bounds.w) return el;
   const center = el.bounds.x + el.bounds.w / 2;
   const half = screenW / 2;
   const [lo, hi] = Math.abs(center - half) < 20 ? [0, screenW] : center < half ? [0, half] : [half, screenW];
-  const w = Math.min(need, 2 * (Math.min(center - lo, hi - center) - REFERENCE_MARGIN));
+  const w = Math.min(need, maxW, 2 * (Math.min(center - lo, hi - center) - REFERENCE_MARGIN));
   if (w <= el.bounds.w) return el;
   return { ...el, bounds: { ...el.bounds, x: center - w / 2, w } };
+}
+
+/**
+ * The widest the reference's frame may get. Its art keeps its shape (Song of
+ * Solomon: about 8 to 1), so a wider frame is also taller, and must stay clear
+ * of the verse text above it.
+ */
+function maxFrameWidth(layout) {
+  const frame = layout.referenceFrame;
+  if (!frame) return Infinity;
+  const middle = frame.bounds.y + frame.bounds.h / 2;
+  const textBottom = layout.text.bounds.y + layout.text.bounds.h;
+  return 2 * (middle - textBottom) * FRAME_RATIO;
+}
+const FRAME_RATIO = 625 / 79;
+
+/** The frame around a widened reference: Map(frame element -> bounds), empty when it's the template's size. */
+export function frameBounds(slide, layout, measure) {
+  const out = new Map();
+  if (!layout?.referenceFrame || !measure) return out;
+  const ref = slideBoxes(slide, layout, measure).find(b => b.field === 'reference');
+  const extra = ref ? ref.el.bounds.w - layout.reference.bounds.w : 0;
+  if (extra <= 0) return out;
+  const b = layout.referenceFrame.bounds;
+  out.set(layout.referenceFrame, { ...b, x: b.x - extra / 2, w: b.w + extra });
+  return out;
+}
+
+/** True when a framed reference (or a quote's author) is too long even for the widest frame. */
+export function referenceTooWide(slide, layout, measure) {
+  if (!layout?.referenceFrame || !slide.reference || !measure) return false;
+  return measure(applyCase(slide.reference, layout.reference.style), layout.reference.style) + TEXT_INSET * 2 > Math.max(layout.reference.bounds.w, maxFrameWidth(layout));
 }
 
 /**
@@ -131,7 +163,7 @@ export function slideBoxes(slide, layout, measure) {
   const W = layout.slide.size.w;
   const mirrors = layout.mirror || new Map();
   const shape = (field, element) => {
-    if (field === 'reference') return layout.widenReference ? referenceBox(element, slide.kind === 'blank' ? '' : slide.reference, measure, W) : element;
+    if (field === 'reference') return layout.widenReference ? referenceBox(element, slide.kind === 'blank' ? '' : slide.reference, measure, W, layout.referencePad, maxFrameWidth(layout)) : element;
     const el = field === 'text' ? slideTextElement(slide, element) : element;
     return tall(el, slide.boxHeight);
   };

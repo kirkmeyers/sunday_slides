@@ -237,6 +237,43 @@ export function avoidShortLastLine(text, maxWidth, measure, style) {
 }
 
 /**
+ * Split a poetic verse too tall for its box into slides, between its lines:
+ * the fewest slides that fit, breaking after a line that ends a sentence or
+ * clause where it can and keeping the slides close to even.
+ * Dimmed runs that cross a break are closed and reopened.
+ */
+export function splitPoetry(text, maxWidth, maxLines, measure, style) {
+  const lines = text.split('\n');
+  const rows = lines.map(l => wrapLines(l, maxWidth, measure, style).length);
+  const total = rows.reduce((a, b) => a + b, 0);
+  if (total <= maxLines || lines.length < 2) return [text];
+  const breakCost = line => (/[.?!][’”"]?\}?$/.test(line) ? 0 : /[;:][’”"]?\}?$/.test(line) ? 1 : 3);
+  // best[i]: the best way to set the lines from i on
+  const best = Array(lines.length + 1).fill(null);
+  best[lines.length] = { slides: 0, cost: 0, ends: [] };
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let height = 0;
+    for (let end = i + 1; end <= lines.length; end++) {
+      height += rows[end - 1];
+      if (height > maxLines && end > i + 1) break; // one line too tall on its own still gets a slide
+      const rest = best[end];
+      const slides = rest.slides + 1;
+      const cost = rest.cost + (end < lines.length ? breakCost(lines[end - 1]) : 0) + (maxLines - height) ** 2 / maxLines;
+      if (!best[i] || slides < best[i].slides || (slides === best[i].slides && cost < best[i].cost)) best[i] = { slides, cost, ends: [end, ...rest.ends] };
+    }
+  }
+  let from = 0;
+  let dim = false;
+  return best[0].ends.map(end => {
+    let chunk = (dim ? '{' : '') + lines.slice(from, end).join('\n');
+    from = end;
+    dim = chunk.lastIndexOf('{') > chunk.lastIndexOf('}');
+    if (dim) chunk += '}';
+    return chunk;
+  });
+}
+
+/**
  * Split text that is too tall for the box into chunks that fit, breaking
  * between sentences when possible, then between clauses, then between words.
  */

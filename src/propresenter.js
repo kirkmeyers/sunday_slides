@@ -14,7 +14,7 @@ import {
   stringField, messageField, varintField, doubleField, floatField,
 } from './protobuf.js';
 import { parseRuns } from './layout.js';
-import { slideBoxes, boxText, dividerBounds } from './worship-layout.js';
+import { slideBoxes, boxText, dividerBounds, frameBounds } from './worship-layout.js';
 import { nameplateFit, OPERATOR_BUILD } from './nameplate.js';
 import { KIND_LABELS, referenceLabel } from './slides.js';
 
@@ -59,9 +59,11 @@ function escapeRtf(text) {
 /**
  * Put new text into a template text box's RTF, keeping its fonts, colors and
  * paragraph settings. Dimmed runs ({...} markup) get an extra color: the text
- * color at `dimOpacity` over black.
+ * color at `dimOpacity` over black, or with `alpha` (themes with dark text on
+ * a light background) the text color itself, see-through: Cocoa RTF takes the
+ * opacity as a fourth value in the expanded color table.
  */
-export function fillRtf(templateRtf, text, dimOpacity = 0.4) {
+export function fillRtf(templateRtf, text, dimOpacity = 0.4, alpha = false) {
   const marker = '\\partightenfactor0';
   const at = templateRtf.indexOf(marker);
   let head = templateRtf.slice(0, at + marker.length);
@@ -75,11 +77,11 @@ export function fillRtf(templateRtf, text, dimOpacity = 0.4) {
   if (runs.some(r => r.dim)) {
     const colors = [...head.matchAll(/\\red(\d+)\\green(\d+)\\blue(\d+)/g)];
     const base = colors[+baseCf - 1] || [null, 255, 255, 255];
-    const dim = [1, 2, 3].map(i => Math.round(+base[i] * dimOpacity));
+    const dim = [1, 2, 3].map(i => Math.round(+base[i] * (alpha ? 1 : dimOpacity)));
     const dimIndex = colors.length + 1;
     head = head.replace(/(\{\\colortbl;[^}]*)\}/, `$1\\red${dim[0]}\\green${dim[1]}\\blue${dim[2]};}`);
     const pct = dim.map(c => Math.round((c / 255) * 100000));
-    head = head.replace(/(\{\\\*\\expandedcolortbl;[^}]*)\}/, `$1\\cssrgb\\c${pct[0]}\\c${pct[1]}\\c${pct[2]};}`);
+    head = head.replace(/(\{\\\*\\expandedcolortbl;[^}]*)\}/, `$1\\cssrgb\\c${pct[0]}\\c${pct[1]}\\c${pct[2]}${alpha ? `\\c${Math.round(dimOpacity * 100000)}` : ''};}`);
     for (const r of runs) body += r.dim ? `\\cf${dimIndex} ${escapeRtf(r.text)}\\cf${baseCf} ` : escapeRtf(r.text);
   } else {
     body = escapeRtf(runs.map(r => r.text).join(''));
@@ -109,7 +111,7 @@ function bundleUrl(field, relPath) {
 }
 
 /** Point an element's image fill at the copy we put in the bundle. */
-function relinkImageFill(el, fileName) {
+export function relinkImageFill(el, fileName) {
   const fillF = get(el, 9);
   if (!fillF || !fileName) return el;
   let fill = decode(fillF.value);
@@ -187,13 +189,14 @@ function freshUuids(bytes, map = new Map()) {
   return out;
 }
 
-function buildBaseSlide(slide, layouts, size, dimOpacity, measure, metrics) {
+function buildBaseSlide(slide, layouts, size, dimOpacity, measure, metrics, dimAlpha) {
   const fields = [];
   const layout = slide.layout ? layouts[slide.layout] : null;
   if (layout) {
     const fit = nameplateFit(slide, layout, measure);
     const boxes = new Map(slideBoxes(slide, layout, measure).map(b => [b.element, b]));
     const dividers = dividerBounds(slide, layout, measure, metrics);
+    const frames = frameBounds(slide, layout, measure);
     const uuids = new Map(); // shared across the slide's boxes, so links between them hold
     for (const element of layout.slide.elements) {
       let rtf = null;
@@ -201,7 +204,7 @@ function buildBaseSlide(slide, layouts, size, dimOpacity, measure, metrics) {
       const box = boxes.get(element);
       if (box) {
         text = boxText(slide, box.field);
-        rtf = fillRtf(element.rtf, text, dimOpacity);
+        rtf = fillRtf(element.rtf, text, dimOpacity, dimAlpha);
         if (box.field !== 'reference') {
           // A range shrunk to fit one slide: RTF sizes are in half-points
           if (slide.textSize) rtf = rtf.replace(/\\fs\d+/g, `\\fs${Math.round(slide.textSize * 2)}`);
@@ -216,7 +219,7 @@ function buildBaseSlide(slide, layouts, size, dimOpacity, measure, metrics) {
       // Always written: a slide's width change, a layout's textBounds, a taller
       // or wider worship box, or a widened nameplate can move a box from the template's
       const bounds = box ? box.el.bounds
-        : element === fit.shape ? fit.shapeBounds : dividers.get(element) || (element.moved ? element.bounds : null);
+        : element === fit.shape ? fit.shapeBounds : dividers.get(element) || frames.get(element) || (element.moved ? element.bounds : null);
       fields.push({ field: 1, wire: 2, value: freshUuids(buildElement(element, rtf, length, bounds), uuids) });
     }
   }
@@ -255,7 +258,7 @@ function groupName(slide) {
 }
 
 /** Build the .pro (rv.data.Presentation) bytes. */
-export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.4, measure, metrics } = {}) {
+export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.4, dimAlpha = false, measure, metrics } = {}) {
   const items = slides.map(slide => ({ slide, cueUuid: generateUUID() }));
 
   // One cue group per run of slides from the same request entry
@@ -284,7 +287,7 @@ export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.
 
   for (const { slide, cueUuid } of items) {
     const label = slideLabel(slide);
-    const presSlide = [messageField(1, buildBaseSlide(slide, layouts, size, dimOpacity, measure, metrics))];
+    const presSlide = [messageField(1, buildBaseSlide(slide, layouts, size, dimOpacity, measure, metrics, dimAlpha))];
     const operatorBuild = slide.layout && nameplateFit(slide, layouts[slide.layout], measure).tooWide;
     const notes = [...(operatorBuild ? [`OPERATOR BUILD: ${OPERATOR_BUILD}`] : []), ...(slide.cues || [])].join('\n');
     if (notes) presSlide.push(messageField(2, [{ field: 1, wire: 2, value: encoder.encode(notesRtf(notes)) }]));
@@ -312,9 +315,9 @@ export function buildPresentation(name, slides, layouts, size, { dimOpacity = 0.
  * Package a .probundle: the .pro plus the theme images it uses.
  * @param assets  { fileName: url } for the theme's image fills
  */
-export async function exportBundle({ name, slides, layouts, size, assets, dimOpacity, measure, metrics }) {
+export async function exportBundle({ name, slides, layouts, size, assets, dimOpacity, dimAlpha, measure, metrics }) {
   const zip = new JSZip();
-  zip.file(`${name}.pro`, buildPresentation(name, slides, layouts, size, { dimOpacity, measure, metrics }));
+  zip.file(`${name}.pro`, buildPresentation(name, slides, layouts, size, { dimOpacity, dimAlpha, measure, metrics }));
   const used = new Set();
   for (const s of slides) {
     const layout = s.layout && layouts[s.layout];

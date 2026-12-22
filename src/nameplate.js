@@ -49,6 +49,8 @@ export function nameplateFit(slide, layout, measure) {
   const name = layout.text;
   const title = layout.reference;
   const widest = Math.max(lineWidth(slide.text, name, measure), lineWidth(slide.reference, title, measure));
+  // Drawn art around the box (Song of Solomon's frame) can't follow it, so neither changes
+  if (layout.artWidth) return { tooWide: widest > layout.artWidth, limit: layout.artWidth, widest };
   const shape = nameplateShape(layout);
   if (shape) {
     const sample = Math.max(lineWidth(rtfSampleText(name?.original?.rtf || name?.rtf), name, measure),

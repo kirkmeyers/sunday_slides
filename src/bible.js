@@ -458,7 +458,7 @@ export async function fetchChapter(bookId, chapter, translation = 'ESV') {
       if (!res.ok) throw new Error(`Bolls returned ${res.status}`);
       const data = await res.json();
       if (!isUsableChapterData(data)) return null;
-      const cleaned = data.map(v => ({ verse: v.verse, text: cleanVerseText(stripStudyMarkers(v.text || '', code)) }));
+      const cleaned = data.map(v => ({ verse: v.verse, text: cleanVerseText(stripStudyMarkers(v.text || '', code, bookId)) }));
       chapterCache[cacheKey] = cleaned;
       return cleaned;
     } catch (err) {
@@ -473,7 +473,9 @@ export async function fetchChapter(bookId, chapter, translation = 'ESV') {
  * Remove study markers some Bolls translations carry (from porch_slides):
  * Strong's numbers in the KJV (<S>2532</S>) and footnote letters in the CSB.
  */
-export function stripStudyMarkers(text, code) {
+export function stripStudyMarkers(text, code, bookId) {
+  // The ESV's speaker headings in Song of Solomon (<b>She</b>, <b>Others</b>) aren't verse text
+  if (bookId === 22) text = text.replace(/<b>[\s\S]*?<\/b>/gi, ' ');
   if (code === 'KJV') return text.replace(/<S[\s\S]*?<\/S>/gi, '');
   // Bolls brackets the NASB's supplied words ("[both] in the heavens"); the printed
   // NASB sets them in italics, so on a slide they're just words

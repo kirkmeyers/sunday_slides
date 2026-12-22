@@ -258,6 +258,7 @@ input[type='range'] { accent-color: var(--light-blue); }
 /* Preview backgrounds behind the transparent slides */
 .bg-video { background: radial-gradient(ellipse at 30% 40%, #3b4a52 0%, #1c2429 55%, #0d1114 100%); }
 .bg-black { background: #000; }
+.bg-light { background: #eee0b9; } /* Song of Solomon's cream paper */
 .bg-checker {
   background-color: #2a2a2a;
   background-image: linear-gradient(45deg, #3a3a3a 25%, transparent 25%), linear-gradient(-45deg, #3a3a3a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #3a3a3a 75%), linear-gradient(-45deg, transparent 75%, #3a3a3a 75%);
