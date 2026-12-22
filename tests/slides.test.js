@@ -372,3 +372,29 @@ test('a typed presentation name becomes a safe file name', async () => {
   assert.equal(cleanFileName(' ./ '), '-');
   assert.equal(cleanFileName('   '), '');
 });
+
+test('the Sunday Generic tab grows to the right for a long reference, in the preview and the export', async () => {
+  const { slideBoxes, frameBounds, referenceTooWide } = await import('../src/worship-layout.js');
+  const { presentationSlides } = await import('../scripts/pro-to-theme.js');
+  const generic = parseTheme(new Uint8Array(readFileSync(new URL('../src/themes/sunday-generic/Theme.bin', import.meta.url))));
+  const L = resolveLayouts({ name: 'Sunday Generic', layouts: { scripture: { slide: 'Generic Scripture 2024', text: 'Bible Text', reference: 'Bible Reference', widenReference: true, widenFrom: 'left', referenceFrame: 1 } } }, generic).scripture;
+  const measure = (str, style) => str.length * style.size * 0.54;
+  const metrics = style => ({ ascent: 0.878 * style.size, descent: 0.21 * style.size });
+  const slide = reference => ({ kind: 'scripture', layout: 'scripture', text: 'x', reference, group: 'g', cues: [] });
+  assert.equal(frameBounds(slide('John 11:35'), L, measure).size, 0);
+  const long = slide('1 Thessalonians 4:16-17');
+  const ref = slideBoxes(long, L, measure).find(b => b.field === 'reference').el.bounds;
+  const tab = frameBounds(long, L, measure).get(L.referenceFrame);
+  assert.equal(ref.x, L.reference.bounds.x);
+  assert.equal(tab.x, L.referenceFrame.bounds.x);
+  assert.ok(ref.w >= measure(long.reference, L.reference.style) + 10);
+  // The white past the reference box stays as the theme has it
+  const past = (t, r) => t.x + t.w - (r.x + r.w);
+  assert.ok(Math.abs(past(tab, ref) - past(L.referenceFrame.bounds, L.reference.bounds)) < 0.01);
+  assert.equal(referenceTooWide(long, L, measure), false);
+  assert.equal(referenceTooWide(slide('x'.repeat(80)), L, measure), true);
+  const [out] = presentationSlides(buildPresentation('t', [long], { scripture: L }, { w: 3840, h: 2160 }, { measure, metrics }));
+  const width = i => Buffer.from(get(getMessage(getMessage(getMessage(decode(getAll(decode(out.slide), 1)[i].value), 1), 3), 2), 1).value).readDoubleLE(0);
+  assert.ok(Math.abs(width(0) - ref.w) < 0.01);
+  assert.ok(Math.abs(width(1) - tab.w) < 0.01);
+});

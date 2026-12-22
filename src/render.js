@@ -155,7 +155,7 @@ export async function drawSlide(ctx, slide, layouts, assets, options = {}) {
     if (el.color && el !== layout.text && el !== layout.reference) {
       ctx.globalAlpha = el.opacity * el.color[3];
       ctx.fillStyle = rgba(el.color.slice(0, 3), 1);
-      const b = el === fit.shape ? fit.shapeBounds : dividers.get(el) || el.bounds;
+      const b = el === fit.shape ? fit.shapeBounds : dividers.get(el) || frames.get(el) || el.bounds;
       ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.globalAlpha = 1;
     } else if (boxes.has(el)) {

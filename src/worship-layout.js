@@ -107,12 +107,14 @@ const REFERENCE_MARGIN = 48;
 /**
  * A reference box wide enough for its text, widened about its own center
  * (Lamentations 3:21-26 was widened by hand from 1032 to 1208), but no further
- * than its half of the screen, or the whole screen for a centered one.
+ * than its half of the screen, or the whole screen for a centered one. With
+ * from 'left' it keeps its left edge and grows to the right (Sunday Generic).
  */
-export function referenceBox(el, text, measure, screenW, pad = TEXT_INSET * 2 + 8, maxW = Infinity) {
+export function referenceBox(el, text, measure, screenW, pad = TEXT_INSET * 2 + 8, maxW = Infinity, from = 'center') {
   if (!text || !measure) return el;
   const need = Math.ceil(measure(applyCase(text, el.style), el.style)) + pad;
   if (need <= el.bounds.w) return el;
+  if (from === 'left') return { ...el, bounds: { ...el.bounds, w: Math.max(el.bounds.w, Math.min(need, maxW)) } };
   const center = el.bounds.x + el.bounds.w / 2;
   const half = screenW / 2;
   const [lo, hi] = Math.abs(center - half) < 20 ? [0, screenW] : center < half ? [0, half] : [half, screenW];
@@ -124,11 +126,13 @@ export function referenceBox(el, text, measure, screenW, pad = TEXT_INSET * 2 + 
 /**
  * The widest the reference's frame may get. Its art keeps its shape (Song of
  * Solomon: about 8 to 1), so a wider frame is also taller, and must stay clear
- * of the verse text above it.
+ * of the verse text above it. A plain tab that grows to the right may reach
+ * the right edge of the verse text.
  */
 function maxFrameWidth(layout) {
   const frame = layout.referenceFrame;
   if (!frame) return Infinity;
+  if (layout.widenFrom === 'left') return layout.text.bounds.x + layout.text.bounds.w - layout.reference.bounds.x;
   const middle = frame.bounds.y + frame.bounds.h / 2;
   const textBottom = layout.text.bounds.y + layout.text.bounds.h;
   return 2 * (middle - textBottom) * FRAME_RATIO;
@@ -143,7 +147,7 @@ export function frameBounds(slide, layout, measure) {
   const extra = ref ? ref.el.bounds.w - layout.reference.bounds.w : 0;
   if (extra <= 0) return out;
   const b = layout.referenceFrame.bounds;
-  out.set(layout.referenceFrame, { ...b, x: b.x - extra / 2, w: b.w + extra });
+  out.set(layout.referenceFrame, { ...b, x: layout.widenFrom === 'left' ? b.x : b.x - extra / 2, w: b.w + extra });
   return out;
 }
 
@@ -163,7 +167,7 @@ export function slideBoxes(slide, layout, measure) {
   const W = layout.slide.size.w;
   const mirrors = layout.mirror || new Map();
   const shape = (field, element) => {
-    if (field === 'reference') return layout.widenReference ? referenceBox(element, slide.kind === 'blank' ? '' : slide.reference, measure, W, layout.referencePad, maxFrameWidth(layout)) : element;
+    if (field === 'reference') return layout.widenReference ? referenceBox(element, slide.kind === 'blank' ? '' : slide.reference, measure, W, layout.referencePad, maxFrameWidth(layout), layout.widenFrom) : element;
     const el = field === 'text' ? slideTextElement(slide, element) : element;
     return tall(el, slide.boxHeight);
   };

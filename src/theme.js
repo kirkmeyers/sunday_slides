@@ -197,7 +197,13 @@ function withExtras(layout, spec, pick) {
   // Song of Solomon: the drawn frame around the reference, which widens with it,
   // and the room (px, both sides together) kept between the two
   if (spec.referencePad) layout.referencePad = spec.referencePad;
-  if (spec.referenceFrame) layout.referenceFrame = layout.slide.elements.find(e => e.image === spec.referenceFrame) || null;
+  if (spec.widenFrom) layout.widenFrom = spec.widenFrom;
+  // The frame is named by its image, or by its position on the slide when it's a plain shape
+  if (spec.referenceFrame != null) {
+    layout.referenceFrame = (typeof spec.referenceFrame === 'number'
+      ? layout.slide.elements[spec.referenceFrame]
+      : layout.slide.elements.find(e => e.image === spec.referenceFrame)) || null;
+  }
   // A nameplate on fixed art: the widest line the art holds
   if (spec.artWidth) layout.artWidth = spec.artWidth;
   // Template text boxes the slide doesn't use, exported empty (not the template's sample)

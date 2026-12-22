@@ -25,8 +25,9 @@ export default {
     'Archivo-Bold': { family: 'Archivo', weight: 700 },
   },
   layouts: {
-    // White reference tab above the verse text, on a dark lower-third bar
-    scripture: { slide: 'Generic Scripture 2024', text: 'Bible Text', reference: 'Bible Reference' },
+    // White reference tab above the verse text, on a dark lower-third bar.
+    // The tab (the slide's second shape) grows to the right for a long reference
+    scripture: { slide: 'Generic Scripture 2024', text: 'Bible Text', reference: 'Bible Reference', widenReference: true, widenFrom: 'left', referenceFrame: 1 },
     // Points and on-screen text: one template per line count, picked by how
     // many lines the text wraps to (Four Line is a smaller size)
     point: { slide: 'Generic One Line 2024', text: 'Bible Text' },
