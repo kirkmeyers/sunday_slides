@@ -108,8 +108,9 @@ test('exports a presentation built on the theme slides', () => {
   const uuids = text.match(/[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/g);
   assert.ok(!uuids.includes('48FF4333-8E0B-44B3-BC43-D4897E62CB8A'), 'theme element UUID was copied as-is');
 
-  // The template's per-range attributes are dropped; the all-caps reference
-  // gets one capitalization range over its new text
+  // The template's per-range attributes are dropped, except the original font,
+  // which covers the new text; the all-caps reference also gets a
+  // capitalization range over it
   const boxes = [];
   const walk = (bytesIn, depth) => {
     if (depth > 12) return;
@@ -130,9 +131,9 @@ test('exports a presentation built on the theme slides', () => {
   });
   const caps = ranges.filter(r => r.caps);
   assert.equal(caps.length, 1, 'the reference');
-  assert.equal(caps[0].ranges.length, 1);
-  assert.equal(asInt(get(getMessage(caps[0].ranges[0], 1), 2)), slides[scripture].reference.length);
-  assert.equal(asInt(get(caps[0].ranges[0], 2)), 1);
+  assert.ok(caps[0].ranges.every(r => asInt(get(getMessage(r, 1), 2)) === slides[scripture].reference.length));
+  assert.equal(caps[0].ranges.filter(r => get(r, 2)).length, 1);
+  assert.equal(caps[0].ranges.filter(r => get(r, 12)).length, 1);
 });
 
 test('moves a word down only when a verse would end on a single word', async () => {

@@ -149,7 +149,13 @@ function buildElement(element, newRtf, length = 0, bounds = null) {
     let text = setField(decode(get(el, 13).value), { field: 5, wire: 2, value: encoder.encode(newRtf) });
     const attrsF = get(text, 3);
     if (attrsF) {
-      const attrs = decode(attrsF.value).filter(f => f.field !== 13);
+      const all = decode(attrsF.value);
+      const attrs = all.filter(f => f.field !== 13);
+      // ...except the text's "original font", which goes back over the new text.
+      // Applying a theme in ProPresenter restores it; without it, Crimson (a font
+      // with a line gap) came in with its text set low
+      const original = all.filter(f => f.field === 13).map(f => get(decode(f.value), 12)).find(Boolean);
+      if (original && length) attrs.push(messageField(13, [messageField(1, [varintField(2, length)]), original]));
       if (asInt(get(attrs, 2)) === 1 && length) {
         attrs.push(messageField(13, [messageField(1, [varintField(2, length)]), varintField(2, 1)]));
       }
