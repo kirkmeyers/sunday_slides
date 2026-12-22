@@ -352,3 +352,14 @@ test('a verse quoted from partway in is quoted in part', () => {
   assert.equal(job.rest, 'The Lord gave, and the Lord has taken away.”');
   assert.equal(compareVerse('And a great crowd followed someone else entirely.', v24).kind, 'differs');
 });
+
+test('the sample covers a point, short and long scripture, and a quote, and has no service date', () => {
+  const parsed = parseRequestFile(sample('sample_requests.txt'));
+  assert.ok(parsed.header.sample);
+  assert.equal(parsed.header.service, undefined);
+  assert.deepEqual(parsed.warnings, []);
+  const slides = buildSlides(parsed);
+  assert.deepEqual(slides.map(s => s.kind), ['point', 'point', 'point', 'point', 'scripture', 'scripture', 'scripture', 'quote']);
+  assert.deepEqual([...new Set(slides.filter(s => s.kind === 'scripture').map(s => s.reference))], ['John 11:35', '1 Thessalonians 4:16-17']);
+  assert.ok(slides.every(s => !s.checks.length));
+});

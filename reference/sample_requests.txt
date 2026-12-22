@@ -1,0 +1,15 @@
+# format: sunday-requests 1
+# title: Sample slides
+# sample: yes
+# communicator: Timothy Ateek
+# translation: ESV
+
+Point: God finishes what he starts
+Point: God will accomplish all his plans for your life in his power and at his pace
+Point: God is at work in the seasons that feel the slowest, and he is using what you cannot see today to prepare you for what he has already prepared for you
+Point: When the storm is long and the way ahead is hidden, you can take heart, because the God who called you is the God who goes with you, and nothing you face this week will keep him from finishing the good work he has begun in you
+Scripture: John 11:35
+> Jesus wept.
+Scripture: 1 Thessalonians 4:16-17
+> 16 For the Lord himself will descend from heaven with a cry of command, with the voice of an archangel, and with the sound of the trumpet of God. And the dead in Christ will rise first. 17 Then we who are alive, who are left, will be caught up together with them in the clouds to meet the Lord in the air, and so we will always be with the Lord.
+Quote: “You have, like no other person on this planet, particular contributions that you are to make to this generation. They may not be as great as your dreams, or they might be far beyond your expectations; but whatever they are, you are to find them and carry them out.” – Charles Swindoll

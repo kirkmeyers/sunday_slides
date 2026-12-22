@@ -45,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Open the address Vite prints, then click **Load sample** to try it with the Acts 27-28 requests from October 25, 2026. The sample uses whichever theme is selected, so pick a theme first to preview it.
+Open the address Vite prints, then click **Load sample** to try it. The sample ([reference/sample_requests.txt](reference/sample_requests.txt)) is a short deck of the cases worth checking in a theme: a nameplate, points of one, two, three and four lines (NOPAW, Worship Scripture and Life of Jacob wrap the longer ones to more lines), a short verse with a short reference, a long passage with a long reference, and a quote. Its exports are named `Sample - <theme>`. The sample uses whichever theme is selected, so pick a theme first to preview it.
 
 ```bash
 npm test         # parser, scripture, layout and export tests
@@ -224,7 +224,7 @@ scripts/rvbible.js              ProPresenter .rvbible files -> JSON, one per tra
 ## Notes
 
 - Scripture text is quoted from the manuscript, which the listener has already checked against the ESV. The Bolls comparison is a second check. The NIV can't be fetched from Bolls, so NIV passages use the manuscript text unchecked.
-- Real manuscripts, service folders and ProPresenter libraries stay out of this repository. Only the two sample request files are committed.
+- Real manuscripts, service folders and ProPresenter libraries stay out of this repository. Only the sample and the two request files the tests use are committed.
 
 ## License
 

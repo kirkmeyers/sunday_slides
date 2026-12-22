@@ -25,7 +25,7 @@ import songOfSolomonMens from './src/themes/song-of-solomon/mens-night.js';
 import songOfSolomonWomens from './src/themes/song-of-solomon/womens-night.js';
 import worshipScripture from './src/themes/worship-scripture/index.js';
 import { slideBoxes, boxText, textFormat, referenceTooWide } from './src/worship-layout.js';
-import sampleRequests from './reference/20261025_DAL_requests.txt?raw';
+import sampleRequests from './reference/sample_requests.txt?raw';
 
 const THEMES = [christmas, songOfSolomon, songOfSolomonMens, songOfSolomonWomens, lifeOfJacob, sundayGeneric, actsFall, nopaw, worshipScripture];
 
@@ -1076,6 +1076,8 @@ async function changeTranslation(code) {
 
 // ---------- File names ----------
 function fileBase() {
+  // The sample's exports shouldn't pass for a real Sunday's
+  if (state.header.sample) return `Sample - ${state.theme.name}`;
   // A worship deck's files can't overwrite the sermon's
   if (isWorshipDeck(state.header)) return `${serviceDateCode(state.header.service)} - Worship Scripture`;
   const last = extractCommunicatorLastName($('communicator').value);
@@ -1289,7 +1291,7 @@ function bindEvents() {
   });
   $('btn-load-sample').addEventListener('click', () => {
     if (state.slides.some(s => s.edited) && !confirm('Replace the current slides with the sample?')) return;
-    loadRequestText(sampleRequests, 'the Acts 27-28 sample', { keepTheme: true });
+    loadRequestText(sampleRequests, 'the sample', { keepTheme: true });
   });
 
   // Drag and drop a request file anywhere
