@@ -34,6 +34,7 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 - **Grid and editor:** in the grid, click to select, use the arrow keys to move, drag to reorder, press Delete to remove the selected slide (⌘Z undoes it), and double-click or press Enter to open a slide. In the editor, type directly on the slide as in ProPresenter. Enter adds a line break, Option+Enter splits the slide at the cursor, and Dim / undim (⌘D) dims the selected words. You can also merge, delete, and add blank slides.
 - **Exports:**
   - **ProPresenter bundle** (`YYYYMMDD - Sunday - LastName.probundle`): live text built from the theme's template slides, with cues as slide notes and the content bar image included.
+  - Exports name themselves from the service date and communicator. To choose the name yourself, type it in **Presentation name**; it's used for the bundle, the presentation in ProPresenter, the ZIP and the PNGs, and clears when you load another request.
   - **Transparent PNGs** at 3840×2160, one at a time or all as a ZIP (`YYYYMMDD - Sunday - LastName - 012 acts_27_21-25 v21.png`).
 - **Review link** (`#review=`): the whole deck in a link, for a communicator or producer to look over.
 - **Proof sheet:** a printable list of every slide, its notes and its warnings.

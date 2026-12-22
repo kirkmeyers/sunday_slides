@@ -113,3 +113,14 @@ export function serviceDateCode(service) {
   const d = new Date();
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 }
+
+/** A typed presentation name as a safe file name: "Acts 27/28: Storms?" -> "Acts 27-28 - Storms". */
+export function cleanFileName(name) {
+  return (name || '')
+    .replace(/\.(probundle|pro|zip|png)\s*$/i, '')
+    .replace(/\s*:\s+/g, ' - ')
+    .replace(/[/\\:|]/g, '-')
+    .replace(/[?%*"<>\u0000-\u001f]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+|[\s.]+$/g, '');
+}

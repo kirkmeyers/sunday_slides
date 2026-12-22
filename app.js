@@ -1,5 +1,5 @@
 import JSZip from 'jszip';
-import { parseRequestFile, extractCommunicatorLastName, serviceDateCode } from './src/requests.js';
+import { parseRequestFile, extractCommunicatorLastName, serviceDateCode, cleanFileName } from './src/requests.js';
 import { buildSlides, layoutSlides, layoutForKind, newId, KIND_LABELS, passageSlides, referenceLabel, nameplateSlide, fitRunWidths, fitLists } from './src/slides.js';
 import { parseTheme, resolveLayouts } from './src/theme.js';
 import { setFontMap, measure, fontMetrics, clearMetricsCache, drawSlide, renderSlidePng } from './src/render.js';
@@ -271,6 +271,7 @@ async function loadRequestText(text, sourceLabel, { keepTheme = false } = {}) {
     renderThemeMenu(named);
   }
   state.header = parsed.header;
+  $('presentation-name').value = ''; // a name belongs to the deck it was typed for
   state.flags = parsed.flags;
   state.loadWarnings = parsed.warnings;
   // A worship deck has no communicator; don't keep the last sermon's
@@ -505,6 +506,7 @@ function renderWarnings() {
 
 // ---------- Deck info ----------
 function renderDeckInfo() {
+  renderAutoName();
   const h = state.header;
   const info = $('deck-info');
   if (!h.title && !h.service) {
@@ -1075,7 +1077,17 @@ async function changeTranslation(code) {
 }
 
 // ---------- File names ----------
+/** The name exports get: the one typed in Presentation name, or the automatic one. */
 function fileBase() {
+  return cleanFileName($('presentation-name').value) || autoName();
+}
+
+/** Show the automatic name in the empty Presentation name box. */
+function renderAutoName() {
+  $('presentation-name').placeholder = autoName();
+}
+
+function autoName() {
   // The sample's exports shouldn't pass for a real Sunday's
   if (state.header.sample) return `Sample - ${state.theme.name}`;
   // A worship deck's files can't overwrite the sermon's
@@ -1192,6 +1204,7 @@ async function shareReviewLink() {
       header: state.header,
       flags: state.flags,
       communicator: $('communicator').value.trim(),
+      name: $('presentation-name').value.trim(),
       slides: state.slides,
     };
     const hash = await compressDeckPayload(payload);
@@ -1232,6 +1245,7 @@ async function loadFromHash() {
       state.slides = relayout(fitToTheme(payload.slides || [], { addNameplate: false }));
       state.active = 0;
       $('communicator').value = payload.communicator || '';
+      $('presentation-name').value = payload.name || '';
       $('review-banner').hidden = false;
       state.view = 'grid';
       renderAll();
@@ -1395,6 +1409,7 @@ function bindEvents() {
   $('edit-translation').addEventListener('change', e => changeTranslation(e.target.value));
   $('edit-format').addEventListener('change', e => changeFormat(e.target.value));
   // A new communicator updates the nameplate, unless it was typed over
+  $('communicator').addEventListener('input', renderAutoName);
   $('communicator').addEventListener('change', e => {
     const name = e.target.value.trim();
     const i = state.slides.findIndex(s => s.kind === 'nameplate');

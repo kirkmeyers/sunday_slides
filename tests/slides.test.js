@@ -363,3 +363,12 @@ test('the sample covers a point, short and long scripture, and a quote, and has 
   assert.deepEqual([...new Set(slides.filter(s => s.kind === 'scripture').map(s => s.reference))], ['John 11:35', '1 Thessalonians 4:16-17']);
   assert.ok(slides.every(s => !s.checks.length));
 });
+
+test('a typed presentation name becomes a safe file name', async () => {
+  const { cleanFileName } = await import('../src/requests.js');
+  assert.equal(cleanFileName('Acts 27/28: Storms?'), 'Acts 27-28 - Storms');
+  assert.equal(cleanFileName("  Men's Night.probundle "), "Men's Night");
+  assert.equal(cleanFileName('4:12-5:1'), '4-12-5-1');
+  assert.equal(cleanFileName(' ./ '), '-');
+  assert.equal(cleanFileName('   '), '');
+});
