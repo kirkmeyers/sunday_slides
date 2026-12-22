@@ -96,11 +96,13 @@ export function linePitch(style, fontMetrics) {
 /**
  * Distance from a line's top to its baseline. Core Text splits the space a
  * line-height multiple adds (or removes) evenly above and below the glyphs;
- * extra leading goes below. Measured against ProPresenter's own exports.
+ * extra leading goes below. The font's own line gap goes above the glyphs
+ * (Crimson's 120pt reference and 100pt verses both sat that much lower in
+ * ProPresenter 22 than with the gap below). Measured in ProPresenter.
  */
 export function baselineOffset(style, fontMetrics) {
   const natural = fontMetrics.ascent + fontMetrics.descent;
-  return fontMetrics.ascent + (natural * style.lineMultiple - natural) / 2;
+  return (fontMetrics.lineGap || 0) + fontMetrics.ascent + (natural * style.lineMultiple - natural) / 2;
 }
 
 // ProPresenter text boxes keep 5pt of padding inside their left and right edges

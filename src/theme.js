@@ -206,6 +206,12 @@ function withExtras(layout, spec, pick) {
 }
 
 function finishLayout(key, spec, slide, text, reference) {
+  // referenceBounds does the same as textBounds, for the reference box
+  if (spec.referenceBounds && reference) {
+    const moved = { ...reference, bounds: { ...reference.bounds, ...spec.referenceBounds } };
+    slide.elements = slide.elements.map(e => (e === reference ? moved : e));
+    reference = moved;
+  }
   // A layout can move or resize its text box from the template's (textBounds:
   // any of x, y, w, h); the preview, layout and export all use the new box
   if (spec.textBounds) {

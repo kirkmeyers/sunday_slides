@@ -181,6 +181,7 @@ Each slide becomes a template named after its slide label, and the slide's image
 
 **Theme config extras.**
 - `textBounds` on a layout moves or resizes its text box from the template's (any of `x`, `y`, `w`, `h`); the preview, line fitting and export all use it. Christmas uses it for a point box tall enough for four lines.
+- `referenceBounds` does the same for the reference box. Christmas uses it to match the box in ProPresenter's own theme.
 - `moveY` on a layout moves the whole slide (art and text) down by that many pixels, and `textMoveY` moves its text boxes by a different amount; the preview and export both use them. Christmas's nameplate sits 86px lower than the deck, as set in ProPresenter, with its text centered in the panel.
 - `text2`, `mirror`, `maxHeight`, `widenReference` and `clear` (Worship Scripture): a second column; boxes that repeat another box's text (`{ 'Bible Text Right': 'text' }`); the tallest the text boxes may grow; a reference that widens to fit; and template text boxes exported empty.
 - `referenceFrame` names the image drawn around the reference; with `widenReference` and `referencePad` it widens with a long one. `artWidth` is the widest line a nameplate's fixed art holds. `dimAlpha` and `previewBg: 'light'` are for themes with dark text on a light background. Song of Solomon uses all of them.

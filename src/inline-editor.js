@@ -131,9 +131,9 @@ export function createTextBox(element, { placeholder = '' } = {}) {
   editor.dataset.placeholder = placeholder;
   const [r, g, b] = style.color;
   // CSS centers the letters in each line; ProPresenter (and the canvas) set
-  // them from the line's top, with the font's line gap and extra leading
+  // them from the line's top, with the font's line gap above and extra leading
   // below. Shift the text by the difference so it sits where it will in
-  // ProPresenter (Crimson's 120pt reference: about 30px).
+  // ProPresenter.
   const pitch = linePitch(style, metrics);
   const css = browserFontMetrics(style);
   const cssBaseline = (pitch - (css.ascent + css.descent)) / 2 + css.ascent;

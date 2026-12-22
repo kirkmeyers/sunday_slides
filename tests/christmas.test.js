@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseTheme, resolveLayouts } from '../src/theme.js';
+import { linePitch, baselineOffset } from '../src/layout.js';
 
 const bytes = new Uint8Array(readFileSync(new URL('../src/themes/christmas/Theme.bin', import.meta.url)));
 // The theme config imports Theme.bin through Vite (?url), so tests repeat its layouts
@@ -47,4 +48,17 @@ test('Christmas line spacing counts Crimson’s line gap, as ProPresenter does',
   assert.equal(maxLinesFor(L.point.text, em(semibold, 120)), 4);
   assert.equal(L.point.text.bounds.y, 1397);
   assert.ok(L.point.slide.elements.includes(L.point.text));
+});
+
+test('the Christmas reference is centered in its gold tab, as ProPresenter sets it', () => {
+  // The box as Kirk's ProPresenter theme has it (slide E of the 2026-12-22 check)
+  const spec = { ...config.layouts.scripture, referenceBounds: { y: 1291.0815635364847, h: 198.94241854820598 } };
+  const L = resolveLayouts({ ...config, layouts: { scripture: spec } }, parseTheme(bytes));
+  const { bounds, style } = L.scripture.reference;
+  const metrics = { ascent: (742 / 1024) * 120, descent: (282 / 1024) * 120, lineGap: (256 / 1024) * 120 };
+  const baseline = b => b.y + (b.h - linePitch(style, metrics)) / 2 + baselineOffset(style, metrics);
+  // The deck's box, measured in ProPresenter: baseline about 1451 on the slide
+  assert.ok(Math.abs(baseline({ y: 1331.6, h: 158.4 }) - 1451) < 4);
+  assert.ok(Math.abs(baseline(bounds) - (1451 - 20)) < 4);
+  assert.ok(L.scripture.slide.elements.includes(L.scripture.reference));
 });

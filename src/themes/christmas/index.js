@@ -33,12 +33,14 @@ export default {
     'Crimson-Roman': { family: 'Crimson Text', weight: 400, metrics: CRIMSON_ROMAN },
     'Crimson-Semibold': { family: 'Crimson Text', weight: 600, metrics: { ascent: 1049 / 1024, descent: 243 / 1024, lineGap: 92 / 1024 } },
     // Licensed: the installed copy, or a font file loaded in Settings
-    'NewIconSerif-Regular': { family: 'New Icon Serif', weight: 400, local: ['New Icon Serif', 'NewIconSerif-Regular'], file: 'New Icon Serif.otf' },
+    'NewIconSerif-Regular': { family: 'New Icon Serif', weight: 400, local: ['New Icon Serif', 'NewIconSerif-Regular'], file: 'New Icon Serif.otf', metrics: { ascent: 0.8, descent: 0.25, lineGap: 0.1 } },
   },
   layouts: {
     // The deck's text boxes aren't named, so these pick them in order:
     // the reference (0) sits in the gold tab above the verse text (1)
-    scripture: { slide: 'Advent 26 Scripture', text: 1, reference: 0 },
+    // The reference box is where the theme in ProPresenter has it, taller and
+    // higher than the deck's, which centers the text in the tab (2026-12-22)
+    scripture: { slide: 'Advent 26 Scripture', text: 1, reference: 0, referenceBounds: { y: 1291.0815635364847, h: 198.94241854820598 } },
     // The deck's point box holds three lines; it was stretched in ProPresenter
     // to fit four (2026-11-30), the most a point may use
     point: { slide: 'Advent 26 Point', textBounds: { y: 1397, h: 657 } },
