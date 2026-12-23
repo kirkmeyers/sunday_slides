@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { parseRequestFile, extractCommunicatorLastName, serviceDateCode, cleanFileName } from './src/requests.js';
-import { buildSlides, layoutSlides, layoutForKind, newId, KIND_LABELS, passageSlides, referenceLabel, nameplateSlide, fitRunWidths, fitLists } from './src/slides.js';
+import { buildSlides, layoutSlides, layoutForKind, newId, KIND_LABELS, passageSlides, passageRange, changePassageRange, referenceLabel, nameplateSlide, fitRunWidths, fitLists } from './src/slides.js';
 import { parseTheme, resolveLayouts } from './src/theme.js';
 import { setFontMap, measure, fontMetrics, clearMetricsCache, drawSlide, renderSlidePng } from './src/render.js';
 import { fetchChapter, compareVerse, passageVerses, canFetchTranslation, textSource, translationName, TRANSLATIONS } from './src/bible.js';
@@ -734,6 +734,13 @@ function renderEditor() {
   const scripture = slide.kind === 'scripture' && slide.ref;
   $('translation-field').hidden = !scripture;
   $('format-field').hidden = !scripture;
+  const range = scripture && passageRange(state.slides, slide.group);
+  $('verses-field').hidden = !range;
+  if (range) {
+    $('verses-passage').textContent = slide.ref.label.replace(/:.*$/, '');
+    $('edit-from').value = range.from;
+    $('edit-to').value = range.to;
+  }
   if (scripture) $('edit-format').value = textFormat(slide, state.layouts);
   if (scripture) {
     const source = slide.ref.sourceTranslation;
@@ -1020,6 +1027,46 @@ function useEsvText() {
  * file loaded in Settings. Bolls doesn't serve the NIV, so NIV verses without
  * a loaded file become "text needed" slides to type into.
  */
+async function changeVerses() {
+  const slide = activeSlide();
+  const old = slide && passageRange(state.slides, slide.group);
+  if (!old) return;
+  const reset = message => {
+    if (message) showToast(message, 'warn', 6000);
+    renderEditor();
+  };
+  const from = parseInt($('edit-from').value, 10);
+  const to = parseInt($('edit-to').value, 10);
+  if (from === old.from && to === old.to) return;
+  if (!(from >= 1) || !(to >= from)) return reset('The last verse can’t come before the first.');
+  const { group } = slide;
+  const { bookId, chapter, translation } = slide.ref;
+  const going = state.slides.filter(s => s.group === group && s.edited && (slide.ref.oneSlide || s.ref?.verse < from || s.ref?.verse > to));
+  if (going.length && !confirm('This replaces or removes slides you’ve edited. Continue?')) return reset();
+
+  let verses = null;
+  if (canFetchTranslation(translation)) {
+    $('verses-field').classList.add('busy');
+    verses = await fetchChapter(bookId, chapter, translation);
+    $('verses-field').classList.remove('busy');
+    // Something else changed the passage while the text was on its way
+    const now = passageRange(state.slides, group);
+    if (!now || now.from !== old.from || now.to !== old.to) return reset();
+    if (!verses) return reset(`Couldn’t get the ${translationName(translation)} from ${textSource(translation)}. Check the connection and try again.`);
+    const last = Math.max(...verses.map(v => v.verse));
+    if (to > last) return reset(`${slide.ref.label.replace(/:.*$/, '')} ends at verse ${last}.`);
+  }
+  const wholeChapter = isWorshipDeck(state.header) && from === 1 && verses != null && to === Math.max(...verses.map(v => v.verse));
+  const current = activeSlide();
+  state.slides = changePassageRange(state.slides, group, from, to, verses, { layout: relayout, wholeChapter });
+  // Stay on the slide being edited, or its passage when that slide went
+  const at = state.slides.findIndex(s => s.id === current.id);
+  state.active = at >= 0 ? at : Math.max(0, state.slides.findIndex(s => s.group === group));
+  renderAll();
+  const label = state.slides.find(s => s.group === group).ref.label;
+  showToast(verses ? `The passage is now ${label}.` : `The passage is now ${label}. Type in the new verses, or load the ${translationName(translation)} file in Settings.`);
+}
+
 async function changeTranslation(code) {
   const slide = activeSlide();
   if (!slide?.ref || code === slide.ref.translation) return;
@@ -1407,6 +1454,7 @@ function bindEvents() {
   $('btn-relayout').addEventListener('click', autoLineBreaks);
   $('btn-use-esv').addEventListener('click', useEsvText);
   $('edit-translation').addEventListener('change', e => changeTranslation(e.target.value));
+  for (const id of ['edit-from', 'edit-to']) $(id).addEventListener('change', changeVerses);
   $('edit-format').addEventListener('change', e => changeFormat(e.target.value));
   // A new communicator updates the nameplate, unless it was typed over
   $('communicator').addEventListener('input', renderAutoName);

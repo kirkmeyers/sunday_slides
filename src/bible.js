@@ -330,16 +330,17 @@ export function cleanVerseText(text) {
  * The listener keeps the numbers inline ("... with me. 14 And when ...") and the
  * first verse often has none, so we walk the expected numbers in order.
  *
- * Returns { verses: [{ n, text }], startVerse, warnings[] }. `startVerse` can be
- * earlier than the reference says when the text clearly begins a verse sooner
- * (e.g. "Acts 25:2-3" whose text starts with verse 1).
+ * Returns { verses: [{ n, text }], startVerse, endVerse, warnings[] }. `startVerse`
+ * can be earlier than the reference says when the text clearly begins a verse sooner
+ * (e.g. "Acts 25:2-3" whose text starts with verse 1), and `endVerse` later when the
+ * text is written out past the reference ("John 1:1-4" with verse 5 in it).
  */
 export function splitVerses(rawText, ref) {
   const warnings = [];
   let text = cleanVerseText(rawText);
   if (ref.startVerse == null || ref.endChapter !== ref.chapter) {
     // Whole chapters or cross-chapter ranges: keep as one block
-    return { verses: [{ n: ref.startVerse, text }], startVerse: ref.startVerse, warnings };
+    return { verses: [{ n: ref.startVerse, text }], startVerse: ref.startVerse, endVerse: ref.endVerse, warnings };
   }
 
   const markerAt = (n, from) => {
@@ -382,11 +383,25 @@ export function splitVerses(rawText, ref) {
     pos = next.end;
     bodyStart = next.end;
   }
+  // The text may run on past the reference: keep going while the next number is there
+  let endVerse = ref.endVerse;
+  if (n === ref.endVerse && !ref.endPart) {
+    for (let next = markerAt(n + 1, pos); next; next = markerAt(n + 1, pos)) {
+      verses.push({ n, text: text.slice(bodyStart, next.index).trim() });
+      n += 1;
+      pos = next.end;
+      bodyStart = next.end;
+    }
+    if (n > ref.endVerse) {
+      warnings.push(`Text runs on through ${ref.chapter}:${n}; reference changed to end there instead of at ${ref.chapter}:${ref.endVerse}.`);
+      endVerse = n;
+    }
+  }
   verses.push({ n, text: text.slice(bodyStart).trim() });
   if (firstPart === 'b') verses[0].part = 'b';
   const last = verses[verses.length - 1];
   if (ref.endPart === 'a' && last.n === ref.endVerse && !last.part) last.part = 'a';
-  return { verses: verses.filter(v => v.text), startVerse: start, warnings };
+  return { verses: verses.filter(v => v.text), startVerse: start, endVerse, warnings };
 }
 
 /**

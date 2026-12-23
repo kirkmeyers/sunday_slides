@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseRequestFile, extractCommunicatorLastName, serviceDateCode } from '../src/requests.js';
 import { parseReference, formatReference, splitVerses, poeticLines, compareVerse, cleanVerseText, verseHalf, passageVerses } from '../src/bible.js';
-import { buildSlides, splitQuote } from '../src/slides.js';
+import { buildSlides, splitQuote, passageRange, changePassageRange } from '../src/slides.js';
 import { parseTheme, resolveLayouts } from '../src/theme.js';
 import { buildPresentation, fillRtf } from '../src/propresenter.js';
 import { decode, get, getAll, getMessage, asString, asInt } from '../src/protobuf.js';
@@ -397,4 +397,59 @@ test('the Sunday Generic tab grows to the right for a long reference, in the pre
   const width = i => Buffer.from(get(getMessage(getMessage(getMessage(decode(getAll(decode(out.slide), 1)[i].value), 1), 3), 2), 1).value).readDoubleLE(0);
   assert.ok(Math.abs(width(0) - ref.w) < 0.01);
   assert.ok(Math.abs(width(1) - tab.w) < 0.01);
+});
+
+test('text written out past the reference extends it', () => {
+  const john = '# translation: ESV\nScripture: John 1:1-4\n> In the beginning was the Word. 2 He was in the beginning with God. 3 All things were made through him. 4 In him was life. 5 The light shines in the darkness.';
+  const slides = buildSlides(parseRequestFile(john)).filter(s => s.kind === 'scripture');
+  assert.deepEqual(slides.map(s => s.ref.verse), [1, 2, 3, 4, 5]);
+  assert.ok(slides.every(s => s.reference === 'John 1:1-5' && s.ref.endVerse === 5));
+  assert.equal(slides[3].text, 'In him was life.');
+  assert.ok(slides[0].checks.some(c => /runs on through 1:5/.test(c)));
+  // A single verse too, and a half verse is left alone
+  assert.equal(splitVerses('Jesus wept. 36 So the Jews said', parseReference('John 11:35')).endVerse, 36);
+  assert.equal(splitVerses('And he went with him. 25 And there', parseReference('Mark 5:24a')).endVerse, 24);
+});
+
+test('a passage’s verses can be changed in the editor', () => {
+  const chapter = [1, 2, 3, 4, 5, 6].map(n => ({ verse: n, text: `Verse ${n} text.` }));
+  const file = 'Cue: Start\nScripture: John 1:2-4\n> 2 Two. 3 Three. 4 Four.\nCue: End';
+  const deck = buildSlides(parseRequestFile(file));
+  const own = deck.filter(s => s.kind === 'scripture');
+  const group = own[0].group;
+  own[1].text = 'Edited';
+  own[1].edited = true;
+  assert.deepEqual(passageRange(deck, group), { from: 2, to: 4 });
+
+  const longer = changePassageRange(deck, group, 1, 5, chapter).filter(s => s.group === group);
+  assert.deepEqual(longer.map(s => s.ref.verse), [1, 2, 3, 4, 5]);
+  assert.ok(longer.every(s => s.reference === 'John 1:1-5'));
+  assert.equal(longer[2].text, 'Edited');
+  assert.equal(longer[4].text, 'Verse 5 text.');
+  assert.deepEqual(longer[4].cues, ['End']);
+  assert.ok(longer.slice(0, 4).every(s => !s.cues.includes('End')));
+  assert.deepEqual(passageRange(longer, group), { from: 1, to: 5 });
+
+  const shorter = changePassageRange(deck, group, 3, 3, chapter).filter(s => s.group === group);
+  assert.equal(shorter.length, 1);
+  assert.equal(shorter[0].reference, 'John 1:3');
+  assert.deepEqual(shorter[0].cues, ['Start', 'End']);
+
+  // No text to fetch: slides to type into
+  const typed = changePassageRange(deck, group, 2, 5, null).filter(s => s.group === group);
+  assert.equal(typed[3].needsText, true);
+});
+
+test('changing the verses keeps one-slide passages on one slide and drops half-verse letters', () => {
+  const chapter = [1, 2, 3].map(n => ({ verse: n, text: `First ${n}. Second ${n}.` }));
+  const one = buildSlides(parseRequestFile('Slide 1: Luke 2:1-2'));
+  const range = changePassageRange(one, one[0].group, 1, 3, chapter);
+  assert.equal(range.length, 1);
+  assert.equal(range[0].text, 'First 1. Second 1. First 2. Second 2. First 3. Second 3.');
+  assert.equal(range[0].reference, 'Luke 2:1-3');
+
+  const half = buildSlides(parseRequestFile('Scripture: Mark 5:1-2a\n> 1 First 1. Second 1. 2 First 2.'));
+  const whole = changePassageRange(half, half[0].group, 1, 3, chapter);
+  assert.deepEqual(whole.map(s => s.text), ['First 1. Second 1.', 'First 2. Second 2.', 'First 3. Second 3.']);
+  assert.ok(whole.every(s => s.reference === 'Mark 5:1-3'));
 });

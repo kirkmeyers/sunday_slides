@@ -15,6 +15,7 @@ It's the Sunday counterpart to [porch_slides](https://github.com/kirkmeyers/porc
 - **Checked against the ESV:** on load, each verse is compared with the ESV from the Bolls Bible API.
   - Spacing slips like "brothersand" are fixed.
   - When the manuscript quotes only part of a verse (its start, its end, or partway in after an ellipsis), the words it left off are shown dimmed.
+- **Verse ranges:** when a manuscript writes a passage out past the reference typed ("John 1:1-4" with verse 5 in the text), the reference is extended to match, with a note. To change a range yourself, open any of the passage's slides and change **Verses** in the editor. New verses are fetched in the passage's translation, dropped ones lose their slides, the reference updates on every slide, and the slides that stay keep their edits.
 - **Half verses:** a verse letter quotes part of a verse. `Mark 5:21-24a` ends with verse 24 up to its first sentence break, and `Mark 5:24b-32` starts with the rest of it. The letter stays in the reference on the slide, and when the text is fetched, the other half of the verse is shown dimmed. Text that starts `24b …` is read as the second half of verse 24.
   - Anything else that differs is flagged, with a side-by-side comparison and a Use ESV text button.
 - **Line breaks like the operators make them:** points are balanced over their lines, breaking at phrase boundaries, and scripture avoids ending on a one-word line.

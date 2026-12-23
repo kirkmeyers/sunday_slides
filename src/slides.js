@@ -23,7 +23,7 @@
 
 import { staffTitle } from './team.js';
 import { isWorshipDeck, worshipSection } from './worship.js';
-import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, smartQuotes, translationName } from './bible.js';
+import { parseReference, formatReference, splitVerses, poeticLines, isPoeticBook, passageVerses, smartQuotes, translationName } from './bible.js';
 import { isWorshipLayouts, fitWorship, textFormat, formatText } from './worship-layout.js';
 import { wrapLines, maxLinesFor, balanceLines, avoidShortLastLine, splitToFit, splitPoetry, textArea, applyCase, countOrphans, withSize, isList } from './layout.js';
 
@@ -153,6 +153,104 @@ export function passageSlides(first, verses, translation, cues, endCues = []) {
 }
 
 /**
+ * The verses a passage's slides cover, for the editor's Verses boxes:
+ * { from, to }, or null when they can't be changed there (a passage across
+ * two chapters, or a whole chapter with no text yet).
+ */
+export function passageRange(slides, group) {
+  const first = slides.find(s => s.group === group && s.kind === 'scripture' && s.ref);
+  if (!first || first.ref.verse == null || (first.ref.endChapter ?? first.ref.chapter) !== first.ref.chapter) return null;
+  const from = parseReference(first.ref.label)?.startVerse ?? first.ref.verse;
+  return { from, to: Math.max(first.ref.endVerse ?? from, from) };
+}
+
+/**
+ * Change the verses a passage covers ("John 1:1-4" to 1-5). Verses that stay
+ * keep their slides, edits included; new ones come from `chapter`
+ * ([{ verse, text }], or null for "text needed" slides) and go through `layout`.
+ * Cues on a slide that goes move to the passage's nearest slide. `wholeChapter`
+ * drops the verse numbers from the label, as a worship deck does.
+ */
+export function changePassageRange(slides, group, from, to, chapter, { layout = x => x, wholeChapter = false } = {}) {
+  const old = passageRange(slides, group);
+  const own = slides.filter(s => s.group === group && s.kind === 'scripture' && s.ref);
+  if (!old || !own.length) return slides;
+  const oldRef = own[0].ref;
+  const oldLabel = oldRef.label;
+  const { startPart, endPart, ...plain } = oldRef;
+  // A verse letter goes when that end of the passage moves
+  const parts = { ...(startPart && from === old.from ? { startPart } : {}), ...(endPart && to === old.to ? { endPart } : {}) };
+  const parsed = parseReference(oldLabel);
+  let label = formatReference({ ...parsed, startVerse: from, endVerse: to, startPart: undefined, endPart: undefined, ...parts });
+  if (wholeChapter) label = label.replace(/:\d+(?:[-–]\d+)?$/, '');
+  const ref = { ...plain, ...parts, label, endVerse: to };
+  const base = { ...own[0], checks: [], ref };
+  const textOf = (a, b) => passageVerses(chapter || [], { ...parts, startVerse: from, endVerse: to }, a, b).map(v => v.text).filter(Boolean).join(' ');
+  const build = (n, end = n) => layout(passageSlides(base, [{ n, text: textOf(n, end), manuscript: '' }], oldRef.translation, []))
+    .map(s => ({ ...s, fetched: true }));
+
+  // A range kept on one slide is written again as a whole
+  if (oldRef.oneSlide) {
+    const made = build(from, to);
+    const cues = own.flatMap(s => s.cues);
+    const endCues = own.flatMap(s => s.endCues || []);
+    made[0].cues = cues.filter(c => made.length === 1 || !endCues.includes(c));
+    if (endCues.length) {
+      const last = made[made.length - 1];
+      if (made.length > 1) last.cues = [...last.cues, ...endCues];
+      last.endCues = endCues;
+    }
+    const at = slides.indexOf(own[0]);
+    const rest = slides.filter(s => !own.includes(s));
+    rest.splice(at, 0, ...made);
+    return rest;
+  }
+
+  // A verse shown in half is written again when the passage now runs past it
+  const halved = n => (startPart && n === old.from && from !== old.from) || (endPart && n === old.to && to !== old.to);
+  const inRange = s => s.ref.verse >= from && s.ref.verse <= to;
+  const out = [];
+  const first = own[0];
+  const last = own[own.length - 1];
+  const rewritten = new Set();
+  let carried = []; // cues waiting for the passage's next slide
+  let lastKept = null;
+  const keep = s => {
+    if (carried.length) s = { ...s, cues: [...carried, ...s.cues] };
+    carried = [];
+    out.push(s);
+    lastKept = s;
+  };
+  const addVerses = (a, b) => { for (let n = a; n <= b; n++) build(n).forEach(keep); };
+  let endCues = [];
+  for (const s of slides) {
+    if (!own.includes(s)) {
+      out.push(s);
+      continue;
+    }
+    if (s === first) addVerses(from, Math.min(old.from - 1, to));
+    const ends = s.endCues || [];
+    endCues.push(...ends);
+    const cues = s.cues.filter(c => !ends.includes(c));
+    if (!inRange(s)) carried.push(...cues);
+    else if (halved(s.ref.verse)) {
+      carried.push(...cues);
+      if (!rewritten.has(s.ref.verse)) addVerses(s.ref.verse, s.ref.verse);
+      rewritten.add(s.ref.verse);
+    } else {
+      keep({ ...s, cues, endCues: undefined, reference: s.reference === oldLabel ? label : s.reference, ref: { ...ref, verse: s.ref.verse } });
+    }
+    if (s === last) addVerses(Math.max(old.to + 1, from), to);
+  }
+  if (lastKept) {
+    lastKept = out.find(s => s.id === lastKept.id);
+    lastKept.cues = [...lastKept.cues, ...carried, ...endCues];
+    if (endCues.length) lastKept.endCues = endCues;
+  }
+  return out;
+}
+
+/**
  * Build slides from a parsed request file. Line breaks and long-verse splits
  * need font measurement, so they happen afterwards in `layoutSlides`.
  */
@@ -215,9 +313,9 @@ export function buildSlides(parsed) {
       }
       const split = entry.lines.length
         ? splitVerses(entry.lines.join(' '), ref)
-        : { verses: [], startVerse: ref.startVerse, warnings: ['No verse text in the request file; fetch it from Bolls.'] };
+        : { verses: [], startVerse: ref.startVerse, endVerse: ref.endVerse, warnings: ['No verse text in the request file; fetch it from Bolls.'] };
       // Text that starts "24b …" quotes the second half of verse 24: the label says so
-      const shownRef = { ...ref, startVerse: split.startVerse, ...(split.verses[0]?.part === 'b' ? { startPart: 'b' } : {}) };
+      const shownRef = { ...ref, startVerse: split.startVerse, endVerse: split.endVerse, ...(split.verses[0]?.part === 'b' ? { startPart: 'b' } : {}) };
       const label = formatReference(shownRef);
       const reference = label; // the translation goes in the label, not on the slide
       let verses = split.verses.length ? split.verses : [{ n: ref.startVerse, text: '' }];
@@ -229,7 +327,7 @@ export function buildSlides(parsed) {
           text: v.text,
           verseText: v.text, // the manuscript's verse, for checking against the ESV
           reference,
-          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: ref.endVerse, ...(shownRef.startPart ? { startPart: shownRef.startPart } : {}), ...(ref.endPart ? { endPart: ref.endPart } : {}), ...(entry.oneSlide ? { oneSlide: true } : {}) },
+          ref: { bookId: ref.bookId, chapter: ref.chapter, verse: v.n, translation: ref.translation, label, sourceTranslation: ref.translation, endChapter: ref.endChapter, endVerse: split.endVerse, ...(shownRef.startPart ? { startPart: shownRef.startPart } : {}), ...(ref.endPart ? { endPart: ref.endPart } : {}), ...(entry.oneSlide ? { oneSlide: true } : {}) },
           manuscript: v.text,
           // Entry-level notes only on the entry's first slide
           checks: i === 0 ? [...entry.checks, ...split.warnings] : [],
